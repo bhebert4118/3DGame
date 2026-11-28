@@ -10295,18 +10295,6 @@ PrefabInstance:
       propertyPath: m_Name
       value: GuardRoom_Set
       objectReference: {fileID: 0}
-    - target: {fileID: 5763784319380886753, guid: 7b9e190a6910743478e630796473d04b, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5763784319380886753, guid: 7b9e190a6910743478e630796473d04b, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5763784319380886753, guid: 7b9e190a6910743478e630796473d04b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
     - target: {fileID: 6044998406081361157, guid: 7b9e190a6910743478e630796473d04b, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
