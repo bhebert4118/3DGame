@@ -3,33 +3,45 @@ using TMPro;
 
 public class MenuUIController : MonoBehaviour
 {
-    [Header("Panels")]
-    [SerializeField] private GameObject controlsPanel;
+    [Header("Controls Panels")]
+    [SerializeField] private GameObject titleControlsPanel;
+    [SerializeField] private GameObject pauseControlsPanel;
 
     [Header("Music")]
     [SerializeField] private AudioSource musicSource;
     [SerializeField] private TMP_Text musicButtonText;
 
-    // Opens the controls screen
-    public void ShowControls()
+    // Opens controls from the title screen
+    public void ShowTitleControls()
     {
-        controlsPanel.SetActive(true);
+        titleControlsPanel.SetActive(true);
     }
 
-    // Returns to the main title screen
-    public void HideControls()
+    // Returns to the title screen
+    public void HideTitleControls()
     {
-        controlsPanel.SetActive(false);
+        titleControlsPanel.SetActive(false);
     }
 
-    // Turns the background music on or off
+    // Opens controls from the pause menu
+    public void ShowPauseControls()
+    {
+        pauseControlsPanel.SetActive(true);
+    }
+
+    // Returns to the pause menu
+    public void HidePauseControls()
+    {
+        pauseControlsPanel.SetActive(false);
+    }
+
+    // Turns background music on or off
     public void ToggleMusic()
     {
         musicSource.mute = !musicSource.mute;
         UpdateMusicButtonText();
     }
 
-    // Keeps the music button text synced with the music state
     private void UpdateMusicButtonText()
     {
         if (musicSource.mute)
@@ -42,7 +54,7 @@ public class MenuUIController : MonoBehaviour
         }
     }
 
-    // Quits the game
+    // Quits the built game
     public void QuitGame()
     {
         Application.Quit();
