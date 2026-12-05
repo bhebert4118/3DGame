@@ -5314,6 +5314,7 @@ GameObject:
   - component: {fileID: 1066977068}
   - component: {fileID: 1066977067}
   - component: {fileID: 1066977066}
+  - component: {fileID: 7000000000000000001}
   m_Layer: 0
   m_Name: target_cam
   m_TagString: Untagged
@@ -5321,6 +5322,22 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &7000000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1066977064}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4af521a0db2e4f8190972381d516ca43, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CCTVFeedInitializer
+  targetCamera: {fileID: 1066977068}
+  targetFeed: {fileID: 8400000, guid: 6f6eb4fc79164a20a6f131b0d013cc71, type: 2}
+  decoyCamera: {fileID: 1587503613}
+  decoyFeed: {fileID: 8400000, guid: f3e32bcfa8494d8d814060a8e3f3a2bb, type: 2}
 --- !u!4 &1066977065
 Transform:
   m_ObjectHideFlags: 0
@@ -5424,13 +5441,13 @@ Camera:
   field of view: 60
   orthographic: 0
   orthographic size: 5
-  m_Depth: 0
+  m_Depth: -2
   m_CullingMask:
     serializedVersion: 2
     m_Bits: 4294967295
   m_RenderingPath: -1
-  m_TargetTexture: {fileID: 0}
-  m_TargetDisplay: 0
+  m_TargetTexture: {fileID: 8400000, guid: 6f6eb4fc79164a20a6f131b0d013cc71, type: 2}
+  m_TargetDisplay: 1
   m_TargetEye: 3
   m_HDR: 1
   m_AllowMSAA: 1
@@ -6862,13 +6879,13 @@ Camera:
   field of view: 60
   orthographic: 0
   orthographic size: 5
-  m_Depth: 0
+  m_Depth: -2
   m_CullingMask:
     serializedVersion: 2
     m_Bits: 4294967295
   m_RenderingPath: -1
-  m_TargetTexture: {fileID: 0}
-  m_TargetDisplay: 0
+  m_TargetTexture: {fileID: 8400000, guid: f3e32bcfa8494d8d814060a8e3f3a2bb, type: 2}
+  m_TargetDisplay: 1
   m_TargetEye: 3
   m_HDR: 1
   m_AllowMSAA: 1
@@ -10294,18 +10311,6 @@ PrefabInstance:
     - target: {fileID: 2152601469598497668, guid: 7b9e190a6910743478e630796473d04b, type: 3}
       propertyPath: m_Name
       value: GuardRoom_Set
-      objectReference: {fileID: 0}
-    - target: {fileID: 5763784319380886753, guid: 7b9e190a6910743478e630796473d04b, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5763784319380886753, guid: 7b9e190a6910743478e630796473d04b, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5763784319380886753, guid: 7b9e190a6910743478e630796473d04b, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6044998406081361157, guid: 7b9e190a6910743478e630796473d04b, type: 3}
       propertyPath: m_LocalPosition.x
