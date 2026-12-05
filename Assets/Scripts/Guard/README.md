@@ -9,7 +9,7 @@ What they do:
 
 - **Caught = restart.** If a guard has line of sight to the player while the alarm's wire puzzle is open, the level restarts (`CaughtRestart`).
 - **Thrown rubbish.** Press **E** on the guard-room bin to take a piece, left-click to throw it. The room guard walks to where it lands, stands there puzzled for 8 seconds, then goes back.
-- **Alarm.** When the alarm computer raises `onSolved`, both guards run to the distraction room and wait 15 seconds. If it is raised again while they wait, the 15 seconds start over.
+- **Alarm.** When the alarm computer raises `onSolved`, both guards run to the distraction room and wait 15 seconds. The wire puzzle can be done again as often as the player likes: solved while the guards wait, their 15 seconds start over; solved while they walk back, they turn round; solved after they are back, they run off again.
 - **Doors.** Guards open the guard-room door and the distraction-room door as they reach them and shut them behind them.
 - **Collision.** The player cannot walk through a guard, and a guard stops and waits if the player stands in his way.
 
@@ -51,10 +51,10 @@ void PlayConfused(GuardController guard) { AudioSource.PlayClipAtPoint(confusedC
 
 - **Player object:** three components added (`GuardDetectable`, `PlayerSuspicion`, `PlayerThrow`) and its start position moved into the guard room.
 - **`CCTV Monitors` group:** moved back onto the monitor wall, because it was left outside the room when the room was resized.
-- Nothing else. The doors, the alarm computer, the bin and the distraction-room marker are only pointed at, not changed.
+- **`AlarmComputerInteractable.cs`:** the "already solved, ignore the press" check is removed, so the wire puzzle opens every time and `onSolved` is raised on every solve.
+- Nothing else. The doors, the alarm computer object, the bin and the distraction-room marker are only pointed at, not changed.
 
 ## Not done yet
 
-- **Sounding the alarm again.** The guards are ready for it, but `AlarmComputerInteractable` ignores a press once it is solved. It needs to raise `onSolved` again.
 - **Restart in a built game.** `CaughtRestart` reloads the scene, which works in the editor. A build also needs `PrisonLevel` in the Build Settings scene list.
 - **Other puzzles.** To make another action count as suspicious, call `MarkSuspicious(seconds)` on the player's `PlayerSuspicion`.
