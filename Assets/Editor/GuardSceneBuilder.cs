@@ -14,7 +14,7 @@ using UnityEngine.Events;
 ///   - the patrol guard ("Guard"): waypoints through the hallway and cell block lobby, and a
 ///     distraction route ending at Guard_Alarm_Distract_Destination
 ///   - the room guard ("Guard_Room"): stands at a post in the guard room watching the monitor wall
-///     (the alarm computer is one of the monitors), walks over to thrown rubbish, and has his own
+///     (the alarm switch is on that wall, right of the screens), walks over to thrown rubbish, and has his own
 ///     route out to the distraction room
 ///   - each guard's model from Assets/ThirdParty/05_Guard (scaled to 1.85 m), GuardLimbAnimator,
 ///     GuardVision, and a CapsuleCollider + kinematic Rigidbody on the guard root
@@ -67,15 +67,18 @@ public static class GuardSceneBuilder
     // Patrol order (indices into PatrolPoints). Center appears twice so the guard never cuts through a wall corner.
     private static readonly int[] PatrolOrder = { 0, 1, 2, 3, 1 };
 
-    // The room guard stands a little behind the desk, to the player's right, watching the monitor wall.
-    // The alarm computer is one of those monitors, so anyone working at it is in front of him.
+    // The room guard stands a little behind the desks, facing the alarm switch on the monitor wall.
+    // The alarm puzzle is pressed there, so anyone using it, from either side, is in front of him.
+    // The CCTV screens are to the left of the switch and stay inside his view.
     private static readonly Vector3 RoomPostPosition = new Vector3(0.9f, 0f, -3.2f);
-    private const float RoomPostYaw = -12f;
+    private const float RoomPostYaw = 20f;
+    // Where he faced while the puzzle was on the left CCTV monitor. A post still at exactly this angle is turned.
+    private const float OldRoomPostYaw = -12f;
     // A guard on watch: slow, slight sways and unhurried turns, with a wide field of view on the screens.
     private const float RoomGuardLookAround = 6f;     // degrees either side
     private const float RoomGuardLookRate = 0.12f;    // sways per second (about one every eight seconds)
     private const float RoomGuardTurnSpeed = 60f;     // degrees per second while standing
-    private const float RoomGuardViewAngle = 110f;    // degrees; covers every spot the alarm computer can be used from
+    private const float RoomGuardViewAngle = 110f;    // degrees; covers every spot the alarm switch can be pressed from
     // Where earlier versions of this tool put him. A post still sitting exactly here gets moved to the new spot.
     private static readonly Vector3 OldRoomPostPosition = new Vector3(2.6f, 0f, -1.3f);
     private const float OldRoomGuardLookAround = 15f;
@@ -125,6 +128,9 @@ public static class GuardSceneBuilder
 
         Transform post = FindOrCreateChild(waypoints, PostName, RoomPostPosition, RoomPostYaw);
         bool postMoved = (post.position - OldRoomPostPosition).sqrMagnitude < 0.01f;
+        // Still on the spot and angle this tool gave him before the alarm puzzle moved to the wall switch.
+        if (!postMoved && (post.position - RoomPostPosition).sqrMagnitude < 0.01f
+            && Mathf.Abs(Mathf.DeltaAngle(post.eulerAngles.y, OldRoomPostYaw)) < 0.5f) postMoved = true;
         if (postMoved)
         {
             Undo.RecordObject(post, "Move guard-room post");

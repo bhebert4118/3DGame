@@ -3,7 +3,7 @@
 Two guards for `PrisonLevel`:
 
 - **Guard** patrols the hallway and the cell block lobby.
-- **Guard_Room** stands in the guard room with the player, watching the monitor wall.
+- **Guard_Room** stands in the guard room with the player, facing the alarm switch on the monitor wall. He sees every spot the switch can be pressed from; the CCTV screens are still in his view, to his left. If the alarm puzzle is moved again, he needs turning to face it (the post is `Guards/Waypoints/Post_GuardRoom`).
 
 What they do:
 
