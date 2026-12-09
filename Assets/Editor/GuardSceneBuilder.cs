@@ -14,7 +14,7 @@ using UnityEngine.Events;
 ///   - the patrol guard ("Guard"): waypoints through the hallway and cell block lobby, and a
 ///     distraction route ending at Guard_Alarm_Distract_Destination
 ///   - the room guard ("Guard_Room"): stands at a post in the guard room watching the monitor wall
-///     (the alarm computer is one of the monitors), walks over to thrown rubbish, and has his own
+///     (the alarm switch is on that wall, right of the screens), walks over to thrown rubbish, and has his own
 ///     route out to the distraction room
 ///   - each guard's model from Assets/ThirdParty/05_Guard (scaled to 1.85 m), GuardLimbAnimator,
 ///     GuardVision, and a CapsuleCollider + kinematic Rigidbody on the guard root
@@ -67,15 +67,18 @@ public static class GuardSceneBuilder
     // Patrol order (indices into PatrolPoints). Center appears twice so the guard never cuts through a wall corner.
     private static readonly int[] PatrolOrder = { 0, 1, 2, 3, 1 };
 
-    // The room guard stands a little behind the desk, to the player's right, watching the monitor wall.
-    // The alarm computer is one of those monitors, so anyone working at it is in front of him.
+    // The room guard stands a little behind the desks, facing the alarm switch on the monitor wall.
+    // The alarm puzzle is pressed there, so anyone using it, from either side, is in front of him.
+    // The CCTV screens are to the left of the switch and stay inside his view.
     private static readonly Vector3 RoomPostPosition = new Vector3(0.9f, 0f, -3.2f);
-    private const float RoomPostYaw = -12f;
+    private const float RoomPostYaw = 20f;
+    // Where he faced while the puzzle was on the left CCTV monitor. A post still at exactly this angle is turned.
+    private const float OldRoomPostYaw = -12f;
     // A guard on watch: slow, slight sways and unhurried turns, with a wide field of view on the screens.
     private const float RoomGuardLookAround = 6f;     // degrees either side
     private const float RoomGuardLookRate = 0.12f;    // sways per second (about one every eight seconds)
     private const float RoomGuardTurnSpeed = 60f;     // degrees per second while standing
-    private const float RoomGuardViewAngle = 110f;    // degrees; covers every spot the alarm computer can be used from
+    private const float RoomGuardViewAngle = 110f;    // degrees; covers every spot the alarm switch can be pressed from
     // Where earlier versions of this tool put him. A post still sitting exactly here gets moved to the new spot.
     private static readonly Vector3 OldRoomPostPosition = new Vector3(2.6f, 0f, -1.3f);
     private const float OldRoomGuardLookAround = 15f;
@@ -125,6 +128,9 @@ public static class GuardSceneBuilder
 
         Transform post = FindOrCreateChild(waypoints, PostName, RoomPostPosition, RoomPostYaw);
         bool postMoved = (post.position - OldRoomPostPosition).sqrMagnitude < 0.01f;
+        // Still on the spot and angle this tool gave him before the alarm puzzle moved to the wall switch.
+        if (!postMoved && (post.position - RoomPostPosition).sqrMagnitude < 0.01f
+            && Mathf.Abs(Mathf.DeltaAngle(post.eulerAngles.y, OldRoomPostYaw)) < 0.5f) postMoved = true;
         if (postMoved)
         {
             Undo.RecordObject(post, "Move guard-room post");
@@ -463,40 +469,67 @@ public static class GuardSceneBuilder
     }
 
     /// <summary>
-    /// Adds an invisible click target over the guard-room bin. It is a little bigger than the prop,
-    /// so the player's look ray reaches it before the bin itself. The bin prop is only measured.
+    /// Adds an invisible click target over the guard-room bin, or moves the existing one back onto the
+    /// bin if the room has been rearranged since. It is a little bigger than the prop, so the player's
+    /// look ray reaches it before the bin itself. The bin prop is only measured and pointed at; the
+    /// target also re-fits itself to it when the level starts (see TrashCanInteractable).
     /// </summary>
     private static string EnsureTrashCan(Transform root)
     {
-        var existing = Object.FindFirstObjectByType<TrashCanInteractable>(FindObjectsInactive.Include);
-        if (existing != null)
-        {
-            Transform existingHolder = existing.transform.parent != null ? existing.transform.parent : existing.transform;
-            KeepUnder(root, existingHolder);
-            return "Trash can already set up.";
-        }
-
         GameObject set = GameObject.Find("GuardRoom_Set");
         Transform bin = set != null ? GuardLimbAnimator.FindJoint(set.transform, "Bin") : null;
-        Bounds bounds = new Bounds(new Vector3(-2.15f, 0.4f, -0.94f), new Vector3(0.4f, 0.8f, 0.45f)); // its usual spot
-        Bounds measured = default;
-        bool foundBin = bin != null && TryGetBounds(bin.gameObject, out measured);
-        if (foundBin) bounds = measured;
+        bool foundBin = TrashCanInteractable.TryMeasure(bin, out Bounds bounds);
+        // Where the bin stood when this was written, in case the prop is missing.
+        if (!foundBin) bounds = new Bounds(new Vector3(-3.94f, 0.39f, -4.90f), new Vector3(0.46f, 0.79f, 0.51f));
 
-        // Its own empty parent, so the hover outline is drawn round the bin only.
-        var holder = new GameObject("TrashCan");
-        Undo.RegisterCreatedObjectUndo(holder, "Create trash can click target");
-        holder.transform.SetParent(root, true);
-        holder.transform.position = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+        var target = Object.FindFirstObjectByType<TrashCanInteractable>(FindObjectsInactive.Include);
+        bool created = target == null;
+        Transform holder;
+        if (created)
+        {
+            // Its own empty parent, so the hover outline is drawn round the bin only.
+            var holderGo = new GameObject("TrashCan");
+            Undo.RegisterCreatedObjectUndo(holderGo, "Create trash can click target");
+            holder = holderGo.transform;
+            holder.SetParent(root, true);
 
-        var target = new GameObject("TrashCan_Interactable");
-        target.transform.SetParent(holder.transform, false);
-        target.transform.localPosition = new Vector3(0f, bounds.size.y * 0.5f, 0f);
-        var box = target.AddComponent<BoxCollider>();
-        box.size = bounds.size + Vector3.one * 0.12f;
-        target.AddComponent<TrashCanInteractable>();
+            var targetGo = new GameObject("TrashCan_Interactable");
+            targetGo.transform.SetParent(holder, false);
+            targetGo.AddComponent<BoxCollider>();
+            target = targetGo.AddComponent<TrashCanInteractable>();
+        }
+        else
+        {
+            holder = target.transform.parent != null ? target.transform.parent : target.transform;
+            KeepUnder(root, holder);
+            if (!foundBin) return "Trash can already set up (bin prop not found, so it stays where it is).";
+        }
 
-        return foundBin ? "Trash can click target placed on the bin." : "Bin prop not found, trash can click target placed at its usual spot.";
+        var box = target.GetComponent<BoxCollider>();
+        Vector3 positionBefore = target.transform.position;
+        Vector3 sizeBefore = box != null ? box.size : Vector3.zero;
+
+        var so = new SerializedObject(target);
+        so.FindProperty("bin").objectReferenceValue = foundBin ? bin : null;
+        so.ApplyModifiedProperties();
+
+        Undo.RecordObject(target.transform, "Fit trash can click target to the bin");
+        if (box != null) Undo.RecordObject(box, "Fit trash can click target to the bin");
+        if (holder != target.transform && holder != root)
+        {
+            Undo.RecordObject(holder, "Fit trash can click target to the bin");
+            holder.SetPositionAndRotation(new Vector3(bounds.center.x, bounds.min.y, bounds.center.z), Quaternion.identity);
+        }
+        if (!target.FitToBin())
+        {
+            // No prop to fit: put the box where the bin last stood.
+            target.transform.SetPositionAndRotation(bounds.center, Quaternion.identity);
+            if (box != null) { box.center = Vector3.zero; box.size = bounds.size + Vector3.one * 0.12f; }
+        }
+
+        if (created) return foundBin ? "Trash can click target placed on the bin." : "Bin prop not found, trash can click target placed at its usual spot.";
+        bool moved = (target.transform.position - positionBefore).sqrMagnitude > 1e-6f || (box != null && (box.size - sizeBefore).sqrMagnitude > 1e-6f);
+        return moved ? "Trash can click target moved back onto the bin." : "Trash can already set up.";
     }
 
     private static void EnsureCaughtRestart(Transform root)
