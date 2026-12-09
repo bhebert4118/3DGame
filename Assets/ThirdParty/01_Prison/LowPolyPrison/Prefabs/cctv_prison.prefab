@@ -56,6 +56,46 @@ PrefabInstance:
       propertyPath: m_Name
       value: cctv_prison
       objectReference: {fileID: 0}
+    - target: {fileID: 7654486129194284521, guid: 330a451b05d130f79a334f1d5e80d99a, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.0042
+      objectReference: {fileID: 0}
+    - target: {fileID: 7654486129194284521, guid: 330a451b05d130f79a334f1d5e80d99a, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 3.2059765
+      objectReference: {fileID: 0}
+    - target: {fileID: 7654486129194284521, guid: 330a451b05d130f79a334f1d5e80d99a, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.242
+      objectReference: {fileID: 0}
+    - target: {fileID: 7654486129194284521, guid: 330a451b05d130f79a334f1d5e80d99a, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.8558392
+      objectReference: {fileID: 0}
+    - target: {fileID: 7654486129194284521, guid: 330a451b05d130f79a334f1d5e80d99a, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.17378598
+      objectReference: {fileID: 0}
+    - target: {fileID: 7654486129194284521, guid: 330a451b05d130f79a334f1d5e80d99a, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.48335844
+      objectReference: {fileID: 0}
+    - target: {fileID: 7654486129194284521, guid: 330a451b05d130f79a334f1d5e80d99a, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.060847122
+      objectReference: {fileID: 0}
+    - target: {fileID: 7654486129194284521, guid: 330a451b05d130f79a334f1d5e80d99a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: -20.872
+      objectReference: {fileID: 0}
+    - target: {fileID: 7654486129194284521, guid: 330a451b05d130f79a334f1d5e80d99a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 59.636
+      objectReference: {fileID: 0}
+    - target: {fileID: 7654486129194284521, guid: 330a451b05d130f79a334f1d5e80d99a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: -3.918
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
