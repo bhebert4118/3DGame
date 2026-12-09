@@ -1,0 +1,62 @@
+using UnityEngine;
+using TMPro;
+
+public class MenuUIController : MonoBehaviour
+{
+    [Header("Controls Panels")]
+    [SerializeField] private GameObject titleControlsPanel;
+    [SerializeField] private GameObject pauseControlsPanel;
+
+    [Header("Music")]
+    [SerializeField] private AudioSource musicSource;
+    [SerializeField] private TMP_Text musicButtonText;
+
+    // Opens controls from the title screen
+    public void ShowTitleControls()
+    {
+        titleControlsPanel.SetActive(true);
+    }
+
+    // Returns to the title screen
+    public void HideTitleControls()
+    {
+        titleControlsPanel.SetActive(false);
+    }
+
+    // Opens controls from the pause menu
+    public void ShowPauseControls()
+    {
+        pauseControlsPanel.SetActive(true);
+    }
+
+    // Returns to the pause menu
+    public void HidePauseControls()
+    {
+        pauseControlsPanel.SetActive(false);
+    }
+
+    // Turns background music on or off
+    public void ToggleMusic()
+    {
+        musicSource.mute = !musicSource.mute;
+        UpdateMusicButtonText();
+    }
+
+    private void UpdateMusicButtonText()
+    {
+        if (musicSource.mute)
+        {
+            musicButtonText.text = "MUSIC: OFF";
+        }
+        else
+        {
+            musicButtonText.text = "MUSIC: ON";
+        }
+    }
+
+    // Quits the built game
+    public void QuitGame()
+    {
+        Application.Quit();
+    }
+}
