@@ -4697,6 +4697,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerThrow
   throwSpeed: 9
   noiseRadius: 12
+  ballSize: 0.13
+  heldOffset: {x: 0.34, y: -0.32, z: 0.55}
   onPickedUp:
     m_PersistentCalls:
       m_Calls: []

@@ -8,7 +8,7 @@ Two guards for `PrisonLevel`:
 What they do:
 
 - **Caught = restart.** If a guard has line of sight to the player while the alarm's wire puzzle is open, the level restarts (`CaughtRestart`).
-- **Thrown rubbish.** Press **E** on the guard-room bin to take a piece, left-click to throw it. The room guard walks to where it lands, stands there puzzled for 8 seconds, then goes back. The bin's click box moves itself onto the `Bin` prop in `GuardRoom_Set` when the level starts, so the bin can be moved freely; it only breaks if the prop is renamed or deleted.
+- **Thrown rubbish.** Press **E** on the guard-room bin to take a ball of crumpled paper, left-click to throw it. The ball shows in the corner of the view while it is held; its shape is made in code (`PaperBall.cs`), so there is no model file. The room guard walks to where it lands, stands there puzzled for 8 seconds, then goes back. The bin's click box moves itself onto the `Bin` prop in `GuardRoom_Set` when the level starts, so the bin can be moved freely; it only breaks if the prop is renamed or deleted.
 - **Alarm.** When the alarm computer raises `onSolved`, both guards run to the distraction room and wait 15 seconds. The wire puzzle can be done again as often as the player likes: solved while the guards wait, their 15 seconds start over; solved while they walk back, they turn round; solved after they are back, they run off again.
 - **Doors.** Guards open the guard-room door and the distraction-room door as they reach them and shut them behind them.
 - **Collision.** The player cannot walk through a guard, and a guard stops and waits if the player stands in his way.
