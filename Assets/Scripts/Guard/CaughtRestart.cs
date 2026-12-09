@@ -6,7 +6,9 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// "Any suspicious interaction in a guard's line of sight restarts the level."
 /// Listens for any guard spotting something (GuardController.AnyGuardSpotted), freezes the game,
-/// shows CAUGHT for a moment, then reloads the scene this object is in.
+/// shows CAUGHT for a moment, then reloads the scene this object is in. That covers the player
+/// being seen at a puzzle and the escaping prisoner being seen out of his cell; the line under
+/// CAUGHT says which.
 ///
 /// This is a simple stand-in for the game manager's restart. To replace it, remove this object and
 /// subscribe to GuardController.AnyGuardSpotted (or hook <see cref="onCaught"/>) instead.
@@ -17,6 +19,8 @@ public class CaughtRestart : MonoBehaviour
     [SerializeField] private float delay = 2.5f;
     [SerializeField] private string title = "CAUGHT";
     [SerializeField] private string hint = "A guard saw you. Get him looking somewhere else first.";
+    [Tooltip("Shown instead when it was the escaping prisoner the guard saw.")]
+    [SerializeField] private string prisonerHint = "A guard saw the prisoner. Let him out only while the guards are away.";
 
     [Tooltip("Raised the moment a guard catches the player, before the restart.")]
     public UnityEvent onCaught;
@@ -25,6 +29,7 @@ public class CaughtRestart : MonoBehaviour
     public bool IsCaught { get; private set; }
 
     private GUIStyle _titleStyle, _hintStyle;
+    private string _shownHint;
 
     private void OnEnable() => GuardController.AnyGuardSpotted += OnSpotted;
 
@@ -34,6 +39,8 @@ public class CaughtRestart : MonoBehaviour
     {
         if (IsCaught) return;
         IsCaught = true;
+        bool sawPrisoner = target != null && target.GetComponentInParent<EscapingPrisoner>() != null;
+        _shownHint = sawPrisoner ? prisonerHint : hint;
         onCaught?.Invoke();
         StartCoroutine(Restart());
     }
@@ -75,6 +82,6 @@ public class CaughtRestart : MonoBehaviour
         GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
         GUI.Label(new Rect(0f, Screen.height * 0.5f - 90f, Screen.width, 90f), title, _titleStyle);
-        GUI.Label(new Rect(0f, Screen.height * 0.5f + 10f, Screen.width, 40f), hint, _hintStyle);
+        GUI.Label(new Rect(0f, Screen.height * 0.5f + 10f, Screen.width, 40f), _shownHint ?? hint, _hintStyle);
     }
 }
