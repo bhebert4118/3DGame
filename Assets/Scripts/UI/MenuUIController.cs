@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using TMPro;
 
 public class MenuUIController : MonoBehaviour
@@ -10,6 +11,16 @@ public class MenuUIController : MonoBehaviour
     [Header("Music")]
     [SerializeField] private AudioSource musicSource;
     [SerializeField] private TMP_Text musicButtonText;
+
+    [Header("Game")]
+    [SerializeField] private string gameSceneName = "PrisonLevel";
+
+    // Starts the game from the title screen
+    public void StartGame()
+    {
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(gameSceneName);
+    }
 
     // Opens controls from the title screen
     public void ShowTitleControls()
