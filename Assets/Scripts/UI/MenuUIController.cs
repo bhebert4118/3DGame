@@ -19,6 +19,7 @@ public class MenuUIController : MonoBehaviour
     public void StartGame()
     {
         Time.timeScale = 1f;
+        CellAccessCode.Generate();
         SceneManager.LoadScene(gameSceneName);
     }
 

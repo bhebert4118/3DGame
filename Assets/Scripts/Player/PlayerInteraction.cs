@@ -22,7 +22,7 @@ public class PlayerInteraction : MonoBehaviour
     private void Update()
     {
         ApplyCursorState();
-        if (AlarmPuzzleLauncher.IsOpen)
+        if (AlarmPuzzleLauncher.IsOpen || CellDoorPuzzleLauncher.IsOpen)
         {
             SetFocused(null);
             return;
@@ -47,19 +47,23 @@ public class PlayerInteraction : MonoBehaviour
         if (focused == next) return;
         if (focused != null) focused.SetFocused(false);
         focused = next;
-        if (focused != null) focused.SetFocused(true);
+        if (focused != null)
+        {
+            focused.RefreshVisuals();
+            focused.SetFocused(true);
+        }
     }
 
     private static void ApplyCursorState()
     {
-        bool puzzleOpen = AlarmPuzzleLauncher.IsOpen;
+        bool puzzleOpen = AlarmPuzzleLauncher.IsOpen || CellDoorPuzzleLauncher.IsOpen;
         Cursor.lockState = puzzleOpen ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = puzzleOpen;
     }
 
     private void OnGUI()
     {
-        if (AlarmPuzzleLauncher.IsOpen) return;
+        if (AlarmPuzzleLauncher.IsOpen || CellDoorPuzzleLauncher.IsOpen) return;
         GUI.color = Color.white;
         GUI.DrawTexture(new Rect(Screen.width * .5f - 3f, Screen.height * .5f - 3f, 6f, 6f), Texture2D.whiteTexture);
         if (focused == null) return;

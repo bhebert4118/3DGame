@@ -2089,7 +2089,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7c5840306f7bfce49a649de2a3f619dc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CellDoorPuzzleController
-  correctCode: 7394
+  correctCode: 0000
   codeLength: 4
   titleText: {fileID: 487403728}
   displayText: {fileID: 544833696}

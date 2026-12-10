@@ -14,7 +14,7 @@ public class PlayerSuspicion : MonoBehaviour
     private GuardDetectable _detectable;
     private float _suspiciousUntil;
 
-    public bool IsSuspicious => AlarmPuzzleLauncher.IsOpen || Time.time < _suspiciousUntil;
+    public bool IsSuspicious => AlarmPuzzleLauncher.IsOpen || CellDoorPuzzleLauncher.IsOpen || Time.time < _suspiciousUntil;
 
     /// <summary>Counts the player as suspicious for the next <paramref name="seconds"/> seconds.</summary>
     public void MarkSuspicious(float seconds) => _suspiciousUntil = Mathf.Max(_suspiciousUntil, Time.time + seconds);

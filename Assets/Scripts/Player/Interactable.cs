@@ -5,6 +5,7 @@ public abstract class Interactable : MonoBehaviour
     [SerializeField] private float interactionDistance = 3f;
     [SerializeField] private Transform promptAnchor;
     private Renderer[] renderers;
+    private Transform rendererRoot;
 
     public float InteractionDistance => interactionDistance;
     public Vector3 PromptPosition => promptAnchor != null ? promptAnchor.position : GetComponent<Collider>().bounds.center;
@@ -60,9 +61,19 @@ public abstract class Interactable : MonoBehaviour
     {
         // Interactables may be invisible collider volumes placed over a visible prop.
         // Use renderers on the object and its immediate visual parent as outline targets.
-        renderers = transform.parent != null
-            ? transform.parent.GetComponentsInChildren<Renderer>(false)
-            : GetComponentsInChildren<Renderer>(false);
+        rendererRoot = transform.parent != null ? transform.parent : transform;
+        RefreshVisuals();
+    }
+
+    /// <summary>
+    /// Refresh the visible meshes used for the outline. Some interactables build or
+    /// instantiate their visual model at runtime, after Awake has first run.
+    /// </summary>
+    public void RefreshVisuals()
+    {
+        if (rendererRoot == null)
+            rendererRoot = transform.parent != null ? transform.parent : transform;
+        renderers = rendererRoot.GetComponentsInChildren<Renderer>(false);
     }
 
     public void SetFocused(bool focused) { }

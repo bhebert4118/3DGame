@@ -60,7 +60,7 @@ public class PlayerThrow : MonoBehaviour
 
     private void Update()
     {
-        if (!IsHolding || AlarmPuzzleLauncher.IsOpen) return;
+        if (!IsHolding || AlarmPuzzleLauncher.IsOpen || CellDoorPuzzleLauncher.IsOpen) return;
         if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) Throw();
     }
 
@@ -93,7 +93,7 @@ public class PlayerThrow : MonoBehaviour
 
     private void OnGUI()
     {
-        if (!IsHolding || AlarmPuzzleLauncher.IsOpen) return;
+        if (!IsHolding || AlarmPuzzleLauncher.IsOpen || CellDoorPuzzleLauncher.IsOpen) return;
 
         if (_hintStyle == null)
         {

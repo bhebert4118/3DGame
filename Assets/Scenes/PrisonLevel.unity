@@ -8964,6 +8964,7 @@ MonoBehaviour:
   prisoner: {fileID: 1047613566}
   casing: {fileID: 591996932}
   button: {fileID: 102403365}
+  keypadPrefab: {fileID: 428630217717531471, guid: 977007c5aceb60c1f9b3b2512d7d2f16, type: 3}
 --- !u!65 &1603543700
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -8983,7 +8984,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.3, y: 0.36, z: 0.2}
+  m_Size: {x: 0.4, y: 0.65, z: 0.4}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &1630087840
 GameObject:

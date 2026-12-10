@@ -27,7 +27,7 @@ public class FirstPersonPlayerController : MonoBehaviour
     private void Update()
     {
         if (view == null || Keyboard.current == null || Mouse.current == null) return;
-        if (AlarmPuzzleLauncher.IsOpen)
+        if (AlarmPuzzleLauncher.IsOpen || CellDoorPuzzleLauncher.IsOpen)
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

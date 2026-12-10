@@ -70,7 +70,7 @@ public class CellDoorPuzzleLogic
     /// <summary>Checks the entry against the code. A wrong or short entry is cleared so the player can retry.</summary>
     public CellDoorSubmitResult Submit()
     {
-        if (IsSolved || _entry.Length == 0) return CellDoorSubmitResult.Ignored;
+        if (IsSolved || _entry.Length != _maxLength) return CellDoorSubmitResult.Ignored;
 
         bool correct = _entry.ToString() == _code;
         CellDoorSubmitResult result;

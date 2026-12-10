@@ -48,12 +48,15 @@ public class CaughtRestart : MonoBehaviour
     private IEnumerator Restart()
     {
         AlarmPuzzleLauncher.Close(); // shut the wire puzzle if that is what he was caught at
+        CellDoorPuzzleLauncher.Close();
         Time.timeScale = 0f;         // freeze guards and player under the CAUGHT screen
 
         yield return new WaitForSecondsRealtime(delay);
         while (AlarmPuzzleLauncher.IsOpen) yield return null; // let the puzzle finish closing first
+        while (CellDoorPuzzleLauncher.IsOpen) yield return null;
 
         Time.timeScale = 1f;
+        CellAccessCode.Generate();
         Scene scene = gameObject.scene;
 #if UNITY_EDITOR
         // Works in the editor even when the scene is not in the Build Settings list.

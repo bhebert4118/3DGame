@@ -12,15 +12,11 @@ What happens when he is let out:
 - **Collision.** He stops and waits if the player or a guard is standing in his way.
 - **Gone.** Once he is through the escape door `onEscaped` is raised and he is removed from the level.
 
-## Two stand-ins, to be replaced
+## Cell-door keypad
 
-- **Letting him out.** Nothing in `PrisonLevel` opens the cell yet, so there is a red button on the lobby wall, just left of the target cell door as you face it. Press **E** on it. It is the object `Prisoners/CellSwitch_StandIn`.
-- **Winning.** There is no win screen yet, so `EscapedNotice` (on the `Prisoners` object) shows ESCAPED for a few seconds.
+The cell-side keypad target opens `CellDoorPuzzle` additively, pausing player movement and releasing the cursor for mouse input. The player enters four generated digits and submits with Enter; Clear resets the entry. A matching `Key: dddd` post-it is generated on the guard-room notice board. The code is generated when `MenuUIController.StartGame` starts a run and regenerated after `CaughtRestart` reloads it. A correct code releases the escapee.
 
-**Connecting the cell door puzzle.** Have it call `Release()` when it is solved, then delete `Prisoners/CellSwitch_StandIn`:
-
-- from code, which works from another scene: `EscapingPrisoner.ReleaseAll();`
-- or in the Inspector, if the puzzle is in `PrisonLevel`: add `Prisoners/Prisoner_Escapee` to the puzzle's `onPuzzleCompleted` and pick `EscapingPrisoner > Release`.
+**Winning.** There is no final win screen yet, so `EscapedNotice` (on the `Prisoners` object) shows ESCAPED for a few seconds.
 
 **Connecting the win screen.** Listen to `EscapingPrisoner.onEscaped` in the Inspector or `EscapingPrisoner.AnyEscaped` from code, then remove the `EscapedNotice` component.
 
@@ -59,6 +55,6 @@ How he sits depends on the height of the seat. On the stool his thighs are close
 
 ## Not done yet
 
-- **The cell door puzzle and the win screen** are stand-ins, as above.
+- **The win screen** is still a stand-in (`EscapedNotice`).
 - **The escape door is open to the player too** while the prisoner goes through it. That stops mattering once the win screen ends the level at that moment.
 - **The idle prisoner cannot be let out.** The decoy cell's door never opens.
