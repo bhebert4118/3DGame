@@ -5,7 +5,10 @@ using UnityEngine;
 /// Simple view cone for the guard. Every few frames it checks each suspicious
 /// <see cref="GuardDetectable"/>: within range, inside the cone, and not blocked by a wall.
 /// On a hit it tells the GuardController, which stops and raises onPrisonerSpotted.
-/// Vision is off while the guard is away from his post (in the distraction room).
+///
+/// At his post or on patrol he reacts to everything suspicious. On his way to the distraction room
+/// and on his way back he only reacts to what is marked GuardDetectable.SeenByGuardsOnTheMove (the
+/// escaping prisoner). Inside the distraction room he is busy with the alarm and sees nothing.
 /// </summary>
 [RequireComponent(typeof(GuardController))]
 public class GuardVision : MonoBehaviour
@@ -29,7 +32,9 @@ public class GuardVision : MonoBehaviour
 
     private void Update()
     {
-        if (_guard.IsAwayFromPost || _guard.State == GuardState.Alert) return;
+        GuardState state = _guard.State;
+        if (state == GuardState.Alert || state == GuardState.Investigating) return;
+        bool onTheMove = state == GuardState.Distracted || state == GuardState.Returning;
         if (Time.time < _nextCheck) return;
         _nextCheck = Time.time + checkInterval;
 
@@ -38,6 +43,7 @@ public class GuardVision : MonoBehaviour
         {
             var target = targets[i];
             if (target == null || !target.IsSuspicious) continue;
+            if (onTheMove && !target.SeenByGuardsOnTheMove) continue;
             if (!CanSee(target)) continue;
 
             TargetSpotted?.Invoke(target);

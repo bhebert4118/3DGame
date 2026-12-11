@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// Tools > Prisoner > Build Prisoners In Open Scene
@@ -12,16 +14,22 @@ using UnityEngine;
 ///   - "Prisoner_Idle" in the decoy cell: sits on the stool by his desk, stands at the bars, has a
 ///     stretch, perches on his bunk, in any order, for the whole level (PrisonerRoutine)
 ///   - "Prisoner_Escapee" in the target cell: waits at his door and paces, until something calls
-///     EscapingPrisoner.Release(). Then his door slides open and he walks out through the escape door
+///     EscapingPrisoner.Release(). Then his door slides open and he walks out through the escape
+///     door, down the escape hallway and out through the door at its far end
 ///   - each prisoner's model from Assets/ThirdParty/06_Prisoner (scaled to 1.78 m), PrisonerAnimator,
 ///     PrisonerMover, and a CapsuleCollider + kinematic Rigidbody on the prisoner root
 ///   - "Spots": the places they stand and sit. Move these to change where they go
 ///   - "WayOut": the points the escapee walks through. Move these to change his way out
-///   - "Doors": two GuardDoor objects, one pointing at the target cell's sliding door and one at the
-///     escape door, so those open for him
-///   - "CellSwitch_StandIn": a button on the lobby wall beside the target cell door that lets him out, standing
-///     in for the cell door puzzle until that is connected
-///   - EscapedNotice on the root: shows ESCAPED when he gets away, standing in for the win screen
+///   - "Doors": GuardDoor objects that open the doors on his way. "Door_TargetCell" points at the
+///     target cell's sliding door. "Door_Escape" (the door in the lobby wall) and "Door_EscapeFar"
+///     (the door at the far end of the escape hallway) each stand in their doorway with an invisible
+///     blocker of their own, which keeps the doorway shut to the player until the door opens
+///   - "ExitLight": the bright way out beyond the far door. White panels hide the room behind the
+///     door, so it opens onto plain light, and a light floods into the hallway as the door opens
+///   - "CellSwitch_StandIn": the press-E spot on the lobby wall beside the target cell door. It
+///     began as a stand-in button; the cell-door keypad puzzle now opens from it
+///   - EscapedNotice on the root: shows ESCAPED and ends the game when he and the player are out,
+///     standing in for the win screen
 ///
 /// Safe to run again: it reuses what is already there and leaves spots that were moved where they are.
 /// The two stand-ins are only made the first time, so once they are deleted they stay deleted.
@@ -36,6 +44,8 @@ public static class PrisonerSceneBuilder
     private const string IdleName = "Prisoner_Idle";
     private const string EscapeeName = "Prisoner_Escapee";
     private const string SwitchName = "CellSwitch_StandIn";
+    private const string ExitLightName = "ExitLight";
+    private const string ExitLightMaterialPath = "Assets/Materials/Prisoner_ExitLight_MAT.mat";
 
     private const string ModelPath = "Assets/ThirdParty/06_Prisoner/low-poly-prisoner.glb";
     private const string ModelHolderName = "Model";
@@ -47,8 +57,8 @@ public static class PrisonerSceneBuilder
     private const string TargetCellName = "TargetCell_Set";   // the furniture of the escapee's cell
     private const string TargetCellDoorName = "CellDoor_Target";
     private const string CellDoorLeafName = "cell_door_leaf"; // the part of a cell door that slides
-    private const string ExitBlockerName = "escapeDoor";      // invisible blocker in the escape doorway
-    private const string ExitVisualName = "Real_Escape_Door"; // the door model you can see
+    private const string ExitVisualName = "Real_Escape_Door"; // the door model you can see: one in the lobby wall, one at the far end of the hallway
+    private const string HallwayName = "EscapeHallway";       // the corridor beyond the lobby's escape door
 
     // Used only if the cell furniture can't be found by name (centres of the two cell floors in the greybox).
     private static readonly Vector3 DecoyCellFallback = new Vector3(3.5f, 0f, -29f);
@@ -64,6 +74,8 @@ public static class PrisonerSceneBuilder
 
     private const float CellDoorSeconds = 1.8f;  // the sliding door takes this long to open
     private const float ExitDoorSeconds = 1f;
+    private const float DoorBlockerThickness = 0.3f; // metres, of the invisible blocker in an escape doorway
+    private const float GoneBeyondFarDoor = 4f;      // metres past the far door: far enough that it has shut behind him
 
     [MenuItem("Tools/Prisoner/Build Prisoners In Open Scene")]
     public static void Build()
@@ -113,20 +125,23 @@ public static class PrisonerSceneBuilder
         GuardDoor cellDoor = EnsureDoor(doors, "Door_TargetCell", cellDoorAnimation, cellDoorLeaf, CellDoorSeconds,
             "the target cell's sliding door ('" + TargetCellDoorName + "')", notes);
 
-        GameObject exitBlocker = GameObject.Find(ExitBlockerName);
-        GameObject exitVisual = GameObject.Find(ExitVisualName);
-        GuardDoor exitDoor = EnsureDoor(doors, "Door_Escape",
-            exitVisual != null ? exitVisual.GetComponentInChildren<Animation>(true) : null,
-            exitBlocker != null ? exitBlocker.GetComponent<Collider>() : null, ExitDoorSeconds,
-            "the escape door ('" + ExitBlockerName + "' / '" + ExitVisualName + "')", notes);
+        // The level has two doors called Real_Escape_Door: the one in the lobby wall, and the one at
+        // the far end of the escape hallway. They are told apart by whether they are inside the hallway.
+        Transform exitModel = FindNamed(ExitVisualName, HallwayName, false);
+        Transform farModel = FindNamed(ExitVisualName, HallwayName, true);
+        GuardDoor exitDoor = EnsureHingedDoor(doors, "Door_Escape", exitModel, ExitDoorSeconds,
+            "the escape door in the lobby wall ('" + ExitVisualName + "')", notes);
+        GuardDoor farDoor = farModel == null ? null : EnsureHingedDoor(doors, "Door_EscapeFar", farModel, ExitDoorSeconds,
+            "the door at the far end of the escape hallway ('" + HallwayName + "/" + ExitVisualName + "')", notes);
+        if (farModel == null) notes.Add("No '" + HallwayName + "' with a door at its far end in this level, so he is gone just beyond the escape door.");
 
         // He goes through the gap the sliding half leaves, which is a little off the middle of the doorway.
         Vector3 doorway = cellDoorLeaf != null
             ? new Vector3(cellDoorLeaf.bounds.center.x - 0.04f, target.y, cellDoorLeaf.bounds.center.z)
             : target + new Vector3(AtTheBars.x, 0f, 3.1f);
         Vector3 insideDoor = doorway + new Vector3(0f, 0f, -0.7f);
-        Vector3 exit = exitBlocker != null
-            ? new Vector3(exitBlocker.transform.position.x, target.y, exitBlocker.transform.position.z - 0.1f)
+        Vector3 exit = exitDoor != null
+            ? new Vector3(exitDoor.transform.position.x, target.y, exitDoor.transform.position.z - 0.1f)
             : new Vector3(target.x - 3.1f, target.y, doorway.z + 1.85f);
         float outward = exit.x < doorway.x ? -1f : 1f; // which way along the lobby the exit is
 
@@ -140,8 +155,34 @@ public static class PrisonerSceneBuilder
             FindOrCreateChild(wayOut, "Out_2_Lobby", doorway + new Vector3(0f, 0f, 0.95f), 0f),
             FindOrCreateChild(wayOut, "Out_3_TowardExit", new Vector3(doorway.x + outward * 1.1f, target.y, exit.z), 0f),
             FindOrCreateChild(wayOut, "Out_4_ThroughExit", exit + new Vector3(outward * 1f, 0f, 0f), 0f),
-            FindOrCreateChild(wayOut, "Out_5_Gone", exit + new Vector3(outward * 2.8f, 0f, 0f), 0f),
         };
+        if (farDoor != null)
+        {
+            // Down the hallway, through the door at its far end, and on until that door has shut behind him.
+            Vector3 farExit = new Vector3(farDoor.transform.position.x, target.y, farDoor.transform.position.z - 0.1f);
+            Vector3 goneAt = farExit + new Vector3(outward * GoneBeyondFarDoor, 0f, 0f);
+
+            // A level set up before the hallway was built has its last point just beyond the first door.
+            Transform oldGone = wayOut.Find("Out_5_Gone");
+            if (oldGone != null && wayOut.Find("Out_6_Gone") == null)
+            {
+                Undo.RecordObject(oldGone.gameObject, "Rename the last point of the way out");
+                oldGone.name = "Out_6_Gone";
+            }
+            route.Add(FindOrCreateChild(wayOut, "Out_5_ThroughFarDoor", farExit + new Vector3(outward * 1f, 0f, 0f), 0f));
+            Transform gone = FindOrCreateChild(wayOut, "Out_6_Gone", goneAt, 0f);
+            if ((gone.position.x - farExit.x) * outward < 1f) // not beyond the far door yet
+            {
+                Undo.RecordObject(gone, "Move the last point of the way out");
+                gone.position = goneAt;
+                notes.Add("Moved 'Out_6_Gone', the last point of his way out, beyond the door at the far end of the hallway.");
+            }
+            gone.SetAsLastSibling();
+            route.Add(gone);
+
+            EnsureExitLight(root, farDoor, new Vector3(outward, 0f, 0f), notes);
+        }
+        else route.Add(FindOrCreateChild(wayOut, "Out_5_Gone", exit + new Vector3(outward * 2.8f, 0f, 0f), 0f));
 
         // --- The two prisoners --------------------------------------------------------
         // He starts on the floor in front of his stool; when the level starts he is seated on it at once.
@@ -169,7 +210,10 @@ public static class PrisonerSceneBuilder
 
         var escapeeSettings = new SerializedObject(escapee);
         escapeeSettings.FindProperty("cellDoor").objectReferenceValue = cellDoor;
-        escapeeSettings.FindProperty("exitDoor").objectReferenceValue = exitDoor;
+        var exitDoors = new List<GuardDoor>();
+        if (exitDoor != null) exitDoors.Add(exitDoor);
+        if (farDoor != null) exitDoors.Add(farDoor);
+        SetList(escapeeSettings.FindProperty("exitDoors"), exitDoors);
         SetList(escapeeSettings.FindProperty("route"), route);
         escapeeSettings.ApplyModifiedProperties();
 
@@ -186,9 +230,9 @@ public static class PrisonerSceneBuilder
 
         notes.Add("The idle prisoner starts on the stool in the decoy cell. The escapee waits at his door in the target cell.");
         if (root.Find(SwitchName) != null)
-            notes.Add("To let him out before the cell door puzzle is connected: press E on the red button on the lobby wall, just left of his cell door as you face it.");
+            notes.Add("To let him out: press E on the keypad on the lobby wall, just left of his cell door as you face it, and enter the code.");
         else
-            notes.Add("The stand-in button is not in the level, so something has to call EscapingPrisoner.Release() to let him out.");
+            notes.Add("'" + SwitchName + "' is not in the level, so something has to call EscapingPrisoner.Release() to let him out.");
         Report("Prisoners are set up under '" + RootName + "'.\n\n- " + string.Join("\n- ", notes) + "\n\nSave the scene (Ctrl+S) to keep them.");
     }
 
@@ -360,6 +404,234 @@ public static class PrisonerSceneBuilder
             ? ": connected to " + what + "."
             : ": found the blocker of " + what + " but no door model to animate, so it will only stop blocking."));
         return door;
+    }
+
+    /// <summary>
+    /// A GuardDoor of our own in the doorway of a hinged door model, with an invisible blocker of its
+    /// own: the model has no collider, so this is what keeps the doorway shut to the player until the
+    /// door opens. It points at the model's "open" animation and changes nothing on the model.
+    /// </summary>
+    private static GuardDoor EnsureHingedDoor(Transform holder, string doorName, Transform doorModel, float openSeconds,
+        string what, List<string> notes)
+    {
+        Transform mine = holder.Find(doorName);
+        Animation doorAnimation = doorModel != null ? doorModel.GetComponentInChildren<Animation>(true) : null;
+        if (doorModel == null || !TryGetBounds(doorModel.gameObject, out Bounds shape))
+        {
+            notes.Add(doorName + ": couldn't find " + what + ", so the prisoner will walk straight through it.");
+            return mine != null ? mine.GetComponent<GuardDoor>() : null;
+        }
+
+        bool isNew = mine == null;
+        if (isNew)
+        {
+            var go = new GameObject(doorName);
+            Undo.RegisterCreatedObjectUndo(go, "Create " + doorName);
+            go.transform.SetParent(holder, false);
+            mine = go.transform;
+        }
+        // It stands in the doorway, on the floor, because the prisoner opens a door by how close he is to this object.
+        Undo.RecordObject(mine, "Place " + doorName);
+        mine.SetPositionAndRotation(new Vector3(doorModel.position.x, shape.min.y, doorModel.position.z), Quaternion.identity);
+
+        // The blocker fills the doorway: as wide and as tall as the door with its frame.
+        var box = mine.GetComponent<BoxCollider>();
+        if (box == null) box = Undo.AddComponent<BoxCollider>(mine.gameObject);
+        Undo.RecordObject(box, "Size the blocker of " + doorName);
+        float height = Centimetres(shape.size.y);
+        float width = Centimetres(Mathf.Max(shape.size.x, shape.size.z));
+        bool wallRunsAlongZ = shape.size.x < shape.size.z; // the shut door is thin along x
+        box.size = wallRunsAlongZ ? new Vector3(DoorBlockerThickness, height, width) : new Vector3(width, height, DoorBlockerThickness);
+        box.center = new Vector3(0f, height * 0.5f, 0f);
+        box.isTrigger = false;
+
+        var door = mine.GetComponent<GuardDoor>();
+        if (door == null) door = Undo.AddComponent<GuardDoor>(mine.gameObject);
+
+        var so = new SerializedObject(door);
+        so.FindProperty("blocker").objectReferenceValue = box; // its own; an earlier version of this tool pointed at a blocker of the level's
+        SerializedProperty animationProp = so.FindProperty("doorAnimation");
+        var current = animationProp.objectReferenceValue as Animation;
+        if (current == null || !current.transform.IsChildOf(doorModel)) animationProp.objectReferenceValue = doorAnimation;
+        if (isNew) so.FindProperty("openSeconds").floatValue = openSeconds;
+        so.ApplyModifiedProperties();
+
+        notes.Add(doorName + (animationProp.objectReferenceValue != null
+            ? ": connected to " + what + ", with its own blocker in the doorway."
+            : ": found " + what + " but no animation on it, so the doorway will only stop blocking."));
+        return door;
+    }
+
+    /// <summary>
+    /// The object called <paramref name="name"/> that is somewhere inside an object called
+    /// <paramref name="ancestor"/> (<paramref name="inside"/> true) or is not inside one (false).
+    /// </summary>
+    private static Transform FindNamed(string name, string ancestor, bool inside)
+    {
+        foreach (Transform candidate in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude))
+        {
+            if (candidate.name != name) continue;
+            bool isInside = false;
+            for (Transform parent = candidate.parent; parent != null && !isInside; parent = parent.parent)
+                isInside = parent.name == ancestor;
+            if (isInside == inside) return candidate;
+        }
+        return null;
+    }
+
+    private static float Centimetres(float metres) => Mathf.Round(metres * 100f) / 100f;
+
+    private static void SetIfPresent(Material material, string property, float value)
+    {
+        if (material.HasProperty(property)) material.SetFloat(property, value);
+    }
+
+    // ------------------------------------------------------------------ the bright way out
+
+    /// <summary>
+    /// What is beyond the far door is a small closed room. This lines it with plain white panels of
+    /// our own, so that the door opens onto bright light instead, and puts a light there that floods
+    /// into the hallway as the door opens (ExitLight fades it with the door). The room is measured
+    /// from its walls, so the panels follow if the hallway is rebuilt. Nothing here is solid.
+    /// </summary>
+    private static void EnsureExitLight(Transform root, GuardDoor farDoor, Vector3 outward, List<string> notes)
+    {
+        Material white = ExitLightMaterial(notes);
+
+        // Our own object on the floor of the far doorway, its blue arrow pointing out through the door.
+        Transform holder = root.Find(ExitLightName);
+        bool isNew = holder == null;
+        if (isNew)
+        {
+            var go = new GameObject(ExitLightName);
+            Undo.RegisterCreatedObjectUndo(go, "Create " + ExitLightName);
+            go.transform.SetParent(root, false);
+            holder = go.transform;
+        }
+        Undo.RecordObject(holder, "Place " + ExitLightName);
+        holder.SetPositionAndRotation(farDoor.transform.position, Quaternion.LookRotation(outward));
+        holder.localScale = Vector3.one;
+
+        // How big the room beyond the door is, measured from a point 1.2 m in and 1.2 m up.
+        const float In = 1.2f, Up = 1.2f;
+        Physics.SyncTransforms();
+        Vector3 across = holder.right;
+        Vector3 probe = holder.position + outward * In + Vector3.up * Up;
+        float depth = In + Reach(probe, outward, 30f, 3.8f);     // doorway to the wall at the end
+        float right = Reach(probe, across, 10f, 1.85f);          // middle of the doorway to each side wall
+        float left = Reach(probe, -across, 10f, 1.85f);
+        float top = Up + Reach(probe, Vector3.up, 6f, 1.8f);      // ceiling, above the doorway's floor
+        float bottom = Up - Reach(probe, Vector3.down, 3f, Up);   // floor
+        // Where the wall with the door in it ends on this side: looked for beside the doorway, not through it.
+        float start = In - Reach(probe + across * (right - 0.2f), -outward, 3f, In - 0.1f);
+
+        const float Thin = 0.01f, Gap = 0.005f; // panel thickness, and how far each stands off the surface behind it
+        float nearZ = start, farZ = depth - Gap;
+        float minX = -left + Gap, maxX = right - Gap, minY = bottom + Gap, maxY = top - Gap;
+        float midX = (minX + maxX) * 0.5f, midY = (minY + maxY) * 0.5f, midZ = (nearZ + farZ) * 0.5f;
+        float width = maxX - minX, height = maxY - minY, length = farZ - nearZ;
+        EnsurePanel(holder, "Light_Floor", new Vector3(midX, minY + Thin * 0.5f, midZ), new Vector3(width, Thin, length), white);
+        EnsurePanel(holder, "Light_Ceiling", new Vector3(midX, maxY - Thin * 0.5f, midZ), new Vector3(width, Thin, length), white);
+        EnsurePanel(holder, "Light_Left", new Vector3(minX + Thin * 0.5f, midY, midZ), new Vector3(Thin, height, length), white);
+        EnsurePanel(holder, "Light_Right", new Vector3(maxX - Thin * 0.5f, midY, midZ), new Vector3(Thin, height, length), white);
+        EnsurePanel(holder, "Light_End", new Vector3(midX, midY, farZ - Thin * 0.5f), new Vector3(width, height, Thin), white);
+
+        // The light that floods into the hallway: just inside, a little above head height.
+        Transform spillHolder = holder.Find("Spill");
+        if (spillHolder == null)
+        {
+            var go = new GameObject("Spill");
+            Undo.RegisterCreatedObjectUndo(go, "Create the exit light");
+            go.transform.SetParent(holder, false);
+            spillHolder = go.transform;
+        }
+        Undo.RecordObject(spillHolder, "Place the exit light");
+        spillHolder.localPosition = new Vector3(0f, Mathf.Min(2f, maxY - 0.3f), Mathf.Min(1.5f, depth * 0.5f));
+        spillHolder.localRotation = Quaternion.identity;
+        var spill = spillHolder.GetComponent<Light>();
+        bool newLight = spill == null;
+        if (newLight) spill = Undo.AddComponent<Light>(spillHolder.gameObject);
+        var exitLight = holder.GetComponent<ExitLight>();
+        if (exitLight == null) exitLight = Undo.AddComponent<ExitLight>(holder.gameObject);
+        var so = new SerializedObject(exitLight);
+        if (newLight)
+        {
+            // Set once: afterwards its colour, reach and brightness are the level designer's to change.
+            spill.type = LightType.Point;
+            spill.color = new Color(1f, 0.98f, 0.93f);
+            spill.range = 14f;
+            spill.shadows = LightShadows.Soft; // the door and its frame shape the light as it opens
+            spill.intensity = so.FindProperty("brightness").floatValue;
+            spill.GetUniversalAdditionalLightData();
+        }
+        so.FindProperty("door").objectReferenceValue = farDoor;
+        so.FindProperty("spill").objectReferenceValue = spill;
+        so.ApplyModifiedProperties();
+
+        notes.Add(ExitLightName + ": the door at the far end of the hallway opens onto bright light ("
+            + Centimetres(width).ToString("0.##") + " m wide, " + Centimetres(length).ToString("0.##") + " m deep)."
+            + (white == null ? " The white material could not be made, so the panels are grey." : ""));
+    }
+
+    /// <summary>How far it is from a point to the nearest solid thing in a direction, or a fallback if there is nothing.</summary>
+    private static float Reach(Vector3 from, Vector3 direction, float furthest, float fallback) =>
+        Physics.Raycast(from, direction, out RaycastHit hit, furthest, ~0, QueryTriggerInteraction.Ignore) ? hit.distance : fallback;
+
+    /// <summary>A thin white panel with no collider, placed in the holder's own coordinates.</summary>
+    private static void EnsurePanel(Transform holder, string name, Vector3 localCentre, Vector3 size, Material material)
+    {
+        Transform panel = holder.Find(name);
+        if (panel == null)
+        {
+            GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cube.name = name;
+            Undo.RegisterCreatedObjectUndo(cube, "Create " + name);
+            Object.DestroyImmediate(cube.GetComponent<Collider>()); // light is not solid
+            cube.transform.SetParent(holder, false);
+            panel = cube.transform;
+        }
+        Undo.RecordObject(panel, "Place " + name);
+        panel.localPosition = localCentre;
+        panel.localRotation = Quaternion.identity;
+        panel.localScale = size;
+
+        var renderer = panel.GetComponent<MeshRenderer>();
+        Undo.RecordObject(renderer, "Set up " + name);
+        if (material != null) renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+    }
+
+    /// <summary>
+    /// The plain white, unlit material of the panels. Made the first time, then reused.
+    /// It is set up as a transparent material that happens to be fully solid white. That keeps the
+    /// panels out of the level's corner shading (ambient occlusion), which would otherwise draw grey
+    /// lines where they meet and show that the light is a room.
+    /// </summary>
+    private static Material ExitLightMaterial(List<string> notes)
+    {
+        var material = AssetDatabase.LoadAssetAtPath<Material>(ExitLightMaterialPath);
+        if (material != null) return material;
+
+        Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
+        if (unlit == null) return null;
+        if (!AssetDatabase.IsValidFolder("Assets/Materials")) AssetDatabase.CreateFolder("Assets", "Materials");
+        material = new Material(unlit) { name = "Prisoner_ExitLight_MAT" };
+        material.SetColor("_BaseColor", Color.white);
+        SetIfPresent(material, "_Surface", 1f); // transparent
+        SetIfPresent(material, "_Blend", 0f);   // ordinary alpha blending; the colour's alpha is 1
+        SetIfPresent(material, "_SrcBlend", (float)BlendMode.SrcAlpha);
+        SetIfPresent(material, "_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        SetIfPresent(material, "_SrcBlendAlpha", (float)BlendMode.One);
+        SetIfPresent(material, "_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+        SetIfPresent(material, "_ZWrite", 0f);
+        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.SetOverrideTag("RenderType", "Transparent");
+        material.renderQueue = (int)RenderQueue.Transparent;
+        AssetDatabase.CreateAsset(material, ExitLightMaterialPath);
+        AssetDatabase.SaveAssetIfDirty(material);
+        notes.Add("Made the material '" + ExitLightMaterialPath + "'.");
+        return material;
     }
 
     // ------------------------------------------------------------------ stand-in switch

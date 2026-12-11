@@ -10,11 +10,12 @@ using UnityEngine.Events;
 /// and for each leg a thigh, shin and foot) and gives each trouser leg a knee so it can bend.
 /// After that it poses the joints every frame:
 ///   - walking: the legs swing and bend at the knee, the feet stay level, the shoulders sway;
+///   - running: longer, higher steps, a lean forward, and the arms pump;
 ///   - standing: slow breathing and shifting of weight;
 ///   - sitting: as SitAmount goes to 1 he lowers himself onto a seat behind him of the height in
 ///     SeatHeight, with his feet staying where they are;
 ///   - on request: turning his head (Look) and a stretch (Stretch).
-/// The arms never leave the pockets.
+/// The hands stay in the pockets except at a run.
 ///
 /// His pace is measured from how the object moves, so whatever moves the prisoner (PrisonerMover)
 /// gets matching steps without telling this script anything.
@@ -33,6 +34,22 @@ public class PrisonerAnimator : MonoBehaviour
     [SerializeField] private float strideLength = 0.95f;
     [Tooltip("How far the shoulders turn with each step, in degrees.")]
     [SerializeField] private float shoulderSway = 5f;
+
+    [Header("Running")]
+    [Tooltip("Speed (m/s) at which he is fully running. From twice the full-stride walking speed up to this, the walk turns into the run and his hands come out of his pockets.")]
+    [SerializeField] private float runSpeed = 3.4f;
+    [Tooltip("How far each leg swings forward and back at a run, in degrees.")]
+    [SerializeField] private float runLegSwing = 38f;
+    [Tooltip("Knee bend while the leg comes forward at a run, in degrees.")]
+    [SerializeField] private float runKneeBend = 75f;
+    [Tooltip("Metres covered by one full cycle (two steps) at a run.")]
+    [SerializeField] private float runStrideLength = 2.2f;
+    [Tooltip("How far he leans forward at a run, in degrees.")]
+    [SerializeField] private float runLean = 10f;
+    [Tooltip("How far each arm swings forward and back at a run, in degrees.")]
+    [SerializeField] private float runArmSwing = 34f;
+    [Tooltip("How far the elbows bend at a run, in degrees.")]
+    [SerializeField] private float runElbowBend = 65f;
 
     [Header("Standing and sitting still")]
     [Tooltip("Rise and fall of the chest, in degrees.")]
@@ -74,13 +91,20 @@ public class PrisonerAnimator : MonoBehaviour
     /// <summary>How fast he is moving over the floor, in m/s, smoothed.</summary>
     public float Speed { get; private set; }
 
+    /// <summary>0 = walking or standing, 1 = running flat out. Follows <see cref="Speed"/>.</summary>
+    public float RunAmount { get; private set; }
+
     public float StretchSeconds => stretchSeconds;
     public bool IsStretching => _stretch >= 0f;
 
     private const float TwoPi = Mathf.PI * 2f;
+    // At a run the forearms turn out by this many degrees, so the fists point ahead and not across his body.
+    private const float RunForearmOut = 20f;
     private static readonly string[] HeadParts =
         { "Head", "Hair", "Brow_L", "Brow_R", "Ear_L", "Ear_R", "Eye_L", "Eye_R", "Mouth", "Nose" };
     private static readonly string[] FootParts = { "Laces_", "ShoeHeel_", "ShoeToe_", "Sole_" };
+    private static readonly string[] UpperArmParts = { "UpperArm_", "Elbow_" };
+    private static readonly string[] ForearmParts = { "Forearm_", "SleeveCuff_", "Wrist_", "PocketHand_" };
 
     // One bending copy of each trouser-leg mesh, shared by every prisoner.
     private static readonly Dictionary<Mesh, Mesh> BendingLegs = new Dictionary<Mesh, Mesh>();
@@ -88,6 +112,8 @@ public class PrisonerAnimator : MonoBehaviour
     private Transform _rig;                 // the model's own root; all its parts started out directly under it
     private Transform _hips, _torso, _head;
     private Transform _thighLeft, _shinLeft, _footLeft, _thighRight, _shinRight, _footRight;
+    private Transform _armLeft, _forearmLeft, _armRight, _forearmRight;
+    private bool _armsSwing;                // false if the model's arms can't be found: they then stay as they are
     private Vector3 _hipsRest;
     private float _thigh, _shin;            // hip to knee and knee to ankle, in the model's own units
     private float _ankleHeight;             // ankle above the floor, model units
@@ -172,6 +198,17 @@ public class PrisonerAnimator : MonoBehaviour
         _footRight = MakeJoint("Joint_Foot_R", _shinRight, new Vector3(right.center.x, ankleY, right.center.z));
         _hipsRest = _hips.localPosition;
 
+        // Arms: a joint at each shoulder and each elbow, read off the model's own shoulder and elbow parts.
+        if (TryPartBounds("Shoulder_L", out Bounds shoulderLeft) && TryPartBounds("Elbow_L", out Bounds elbowLeft)
+            && TryPartBounds("Shoulder_R", out Bounds shoulderRight) && TryPartBounds("Elbow_R", out Bounds elbowRight))
+        {
+            _armLeft = MakeJoint("Joint_Arm_L", _torso, shoulderLeft.center);
+            _forearmLeft = MakeJoint("Joint_Forearm_L", _armLeft, elbowLeft.center);
+            _armRight = MakeJoint("Joint_Arm_R", _torso, shoulderRight.center);
+            _forearmRight = MakeJoint("Joint_Forearm_R", _armRight, elbowRight.center);
+            _armsSwing = true;
+        }
+
         _kneesBend = true;
         foreach (Transform part in parts)
         {
@@ -186,7 +223,9 @@ public class PrisonerAnimator : MonoBehaviour
             else if (part.name.StartsWith("Cuff_")) part.SetParent(leftPart ? _shinLeft : _shinRight, true);
             else if (StartsWithAny(part.name, FootParts)) part.SetParent(leftPart ? _footLeft : _footRight, true);
             else if (Array.IndexOf(HeadParts, part.name) >= 0) part.SetParent(_head, true);
-            else part.SetParent(_torso, true); // body, collar, arms, pockets
+            else if (_armsSwing && StartsWithAny(part.name, UpperArmParts)) part.SetParent(leftPart ? _armLeft : _armRight, true);
+            else if (_armsSwing && StartsWithAny(part.name, ForearmParts)) part.SetParent(leftPart ? _forearmLeft : _forearmRight, true);
+            else part.SetParent(_torso, true); // body, collar, shoulders, pockets
         }
 
         if (!_kneesBend)
@@ -251,6 +290,14 @@ public class PrisonerAnimator : MonoBehaviour
         return true;
     }
 
+    /// <summary>The space one of the model's parts takes up, by the part's name. False if there is no such part.</summary>
+    private bool TryPartBounds(string partName, out Bounds bounds)
+    {
+        bounds = default;
+        Transform part = GuardLimbAnimator.FindJoint(transform, partName);
+        return part != null && TryRigBounds(_rig, part, out bounds);
+    }
+
     /// <summary>The space a part's mesh takes up, measured in the model root's own space.</summary>
     private static bool TryRigBounds(Transform rig, Transform part, out Bounds bounds)
     {
@@ -288,11 +335,14 @@ public class PrisonerAnimator : MonoBehaviour
         _lastPosition = transform.position;
         moved.y = 0f;
         // The cap keeps a jump to a new spot from showing up as a burst of sprinting.
-        float measured = Mathf.Min(moved.magnitude / dt, fullStrideSpeed * 3f);
+        float measured = Mathf.Min(moved.magnitude / dt, Mathf.Max(fullStrideSpeed * 3f, runSpeed * 1.3f));
         Speed = Mathf.Lerp(Speed, measured, 1f - Mathf.Exp(-10f * dt));
 
         float hurry = Mathf.InverseLerp(fullStrideSpeed, fullStrideSpeed * 2f, Speed);
-        float stride = Mathf.Max(0.1f, strideLength * Mathf.Lerp(1f, 1.35f, hurry));
+        // Above a hurried walk the run takes over.
+        float runFrom = fullStrideSpeed * 2f;
+        RunAmount = runSpeed > runFrom ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(runFrom, runSpeed, Speed)) : 0f;
+        float stride = Mathf.Max(0.1f, Mathf.Lerp(strideLength * Mathf.Lerp(1f, 1.35f, hurry), runStrideLength, RunAmount));
         _phase = Mathf.Repeat(_phase + Speed / stride * TwoPi * dt, TwoPi);
         _idleTime += dt;
 
@@ -327,18 +377,22 @@ public class PrisonerAnimator : MonoBehaviour
     private void Pose(float hurry)
     {
         float moving = Mathf.Clamp01(Speed / Mathf.Max(0.01f, fullStrideSpeed)); // 0 standing .. 1 walking
+        float run = RunAmount;                                                    // 0 walking .. 1 running
         float still = 1f - moving;
         float sit = Mathf.Clamp01(SitAmount);
         float s = Mathf.Sin(_phase);
         float c = Mathf.Cos(_phase);
 
         // Walking: the legs swing in opposite directions, and a knee bends while its leg comes forward.
-        float swing = legSwing * moving * Mathf.Lerp(1f, 1.2f, hurry);
-        float bend = _kneesBend ? kneeBend * moving : 0f;
+        // Running is the same with a longer swing and the heel kicking up behind.
+        float swing = Mathf.Lerp(legSwing * moving * Mathf.Lerp(1f, 1.2f, hurry), runLegSwing, run);
+        float bend = _kneesBend ? Mathf.Lerp(kneeBend * moving, runKneeBend, run) : 0f;
         float leftThigh = -swing * s, leftKnee = bend * Mathf.Max(0f, c);
         float rightThigh = swing * s, rightKnee = bend * Mathf.Max(0f, -c);
         // Lower the hips until the leg that reaches further down has its ankle back at standing height.
-        float walkDrop = _thigh + _shin - Mathf.Max(LegReach(leftThigh, leftKnee), LegReach(rightThigh, rightKnee));
+        // At a run only most of the way, so that between steps both feet are just off the floor.
+        float walkDrop = (_thigh + _shin - Mathf.Max(LegReach(leftThigh, leftKnee), LegReach(rightThigh, rightKnee)))
+            * Mathf.Lerp(1f, 0.7f, run);
 
         // Sitting: the thighs fold forward and the shins stay upright, so the feet stay planted
         // while the hips go back and down onto the seat.
@@ -350,18 +404,32 @@ public class PrisonerAnimator : MonoBehaviour
 
         Turn(_thighLeft, leftThigh - fold);
         Turn(_shinLeft, leftKnee + fold);
-        Turn(_footLeft, -(leftThigh + leftKnee)); // undo the leg's tilt so the sole stays flat
+        // The feet undo the leg's tilt so the soles stay flat. At a run the foot that kicks up behind trails toes-down.
+        float footFollows = 1f - 0.45f * run;
+        Turn(_footLeft, -(leftThigh + leftKnee * footFollows));
         Turn(_thighRight, rightThigh - fold);
         Turn(_shinRight, rightKnee + fold);
-        Turn(_footRight, -(rightThigh + rightKnee));
+        Turn(_footRight, -(rightThigh + rightKnee * footFollows));
+
+        // Arms: in the pockets, as modelled, until he runs. Then the elbows bend and each arm swings opposite its own leg.
+        if (_armsSwing)
+        {
+            float pump = runArmSwing * run * s;
+            float elbow = runElbowBend * run;
+            float outward = RunForearmOut * run * _leftSide; // modelled, the forearms angle in towards the pockets
+            Turn(_armLeft, pump);
+            _forearmLeft.localRotation = Quaternion.Euler(-elbow, outward, 0f);
+            Turn(_armRight, -pump);
+            _forearmRight.localRotation = Quaternion.Euler(-elbow, -outward, 0f);
+        }
 
         // Upper body: the seated lean (with an extra bow forward while getting down or up), a slight
         // lean into a hurried walk, breathing, and the stretch.
         float stretch = _stretch >= 0f ? Mathf.Sin(_stretch * Mathf.PI) : 0f;
         stretch *= stretch;
         float breath = Mathf.Sin(_idleTime * TwoPi * 0.22f) * breathing * still;
-        float lean = SeatLean * sit + 18f * Mathf.Sin(sit * Mathf.PI) + 5f * hurry * moving + breath - stretchLean * stretch;
-        float twist = shoulderSway * s * moving * _leftSide; // the shoulder opposite the leading leg comes forward
+        float lean = SeatLean * sit + 18f * Mathf.Sin(sit * Mathf.PI) + 5f * hurry * moving + runLean * run + breath - stretchLean * stretch;
+        float twist = shoulderSway * Mathf.Lerp(1f, 1.6f, run) * s * moving * _leftSide; // the shoulder opposite the leading leg comes forward
         float roll = Mathf.Sin(_idleTime * TwoPi * 0.08f) * weightShift * still * (1f - sit);
         _torso.localRotation = Quaternion.Euler(lean, twist, roll);
 
