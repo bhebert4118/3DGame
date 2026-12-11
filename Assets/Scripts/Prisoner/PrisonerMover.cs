@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 
@@ -49,7 +50,15 @@ public class PrisonerMover : MonoBehaviour
     }
 
     /// <summary>Walks in a straight line to <paramref name="point"/> at <paramref name="speed"/> m/s, turning to face the way he goes.</summary>
-    public IEnumerator WalkTo(Vector3 point, float speed)
+    public IEnumerator WalkTo(Vector3 point, float speed) => Walk(point, speed, null);
+
+    /// <summary>
+    /// The same at a pace that may change on the way, for example from a walk to a run:
+    /// <paramref name="pace"/> is asked for his speed, in m/s, every frame he moves.
+    /// </summary>
+    public IEnumerator WalkTo(Vector3 point, Func<float> pace) => Walk(point, 0f, pace);
+
+    private IEnumerator Walk(Vector3 point, float speed, Func<float> pace)
     {
         point.y = transform.position.y;
         while (true)
@@ -64,6 +73,7 @@ public class PrisonerMover : MonoBehaviour
             TurnTowards(direction);
             if (off < 50f) // facing far off the way he wants to go, he turns on the spot first
             {
+                if (pace != null) speed = Mathf.Max(0f, pace());
                 float step = Mathf.Min(speed * Time.deltaTime, remaining);
                 IsBlocked = SomeoneAhead(direction, step);
                 if (!IsBlocked) transform.position += direction * step;
