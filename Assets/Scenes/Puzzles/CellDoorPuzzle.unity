@@ -2115,6 +2115,8 @@ MonoBehaviour:
   promptMessage: ENTER ACCESS CODE
   incorrectMessage: INCORRECT CODE.
   successMessage: CELL DOOR UNLOCKED.
+  puzzleCompleteClip: {fileID: 8300000, guid: 43ed721917806403896b872ed476efb7, type: 3}
+  puzzleFailClip: {fileID: 8300000, guid: a2d84967d50f14270bb15b4099778f3d, type: 3}
   onPuzzleCompleted:
     m_PersistentCalls:
       m_Calls: []

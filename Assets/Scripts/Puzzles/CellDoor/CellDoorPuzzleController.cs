@@ -45,6 +45,10 @@ public class CellDoorPuzzleController : MonoBehaviour
     [SerializeField] private string incorrectMessage = "INCORRECT CODE.";
     [SerializeField] private string successMessage = "CELL DOOR UNLOCKED.";
 
+    [Header("Audio")]
+    [SerializeField] private AudioClip puzzleCompleteClip;
+    [SerializeField] private AudioClip puzzleFailClip;
+
     [Header("Events")]
     [Tooltip("Fired once when the correct code is entered.")]
     public UnityEvent onPuzzleCompleted;
@@ -53,11 +57,18 @@ public class CellDoorPuzzleController : MonoBehaviour
     public event Action PuzzleCompleted;
 
     private CellDoorPuzzleLogic _logic;
+    private AudioSource _audioSource;
 
     public bool IsSolved => _logic != null && _logic.IsSolved;
 
     private void Awake()
     {
+        _audioSource = GetComponent<AudioSource>();
+        if (_audioSource == null) _audioSource = gameObject.AddComponent<AudioSource>();
+        _audioSource.playOnAwake = false;
+        _audioSource.loop = false;
+        _audioSource.spatialBlend = 0f;
+
         _logic = new CellDoorPuzzleLogic(correctCode, codeLength);
         _logic.EntryChanged += RefreshDisplay;
         _logic.Submitted += OnSubmitted;
@@ -104,13 +115,23 @@ public class CellDoorPuzzleController : MonoBehaviour
     private void OnSubmitted(CellDoorSubmitResult result)
     {
         // On a wrong code the logic has already cleared the entry; just report it.
-        if (result == CellDoorSubmitResult.Incorrect) SetStatus(incorrectMessage, errorTextColor);
+        if (result == CellDoorSubmitResult.Incorrect)
+        {
+            SetStatus(incorrectMessage, errorTextColor);
+
+            if (_audioSource != null && puzzleFailClip != null)
+                _audioSource.PlayOneShot(puzzleFailClip);
+        }
     }
 
     private void OnCompleted()
     {
         SetStatus(successMessage, successTextColor);
         SetKeypadInteractable(false); // lock the keypad after solving
+
+        if (_audioSource != null && puzzleCompleteClip != null)
+            _audioSource.PlayOneShot(puzzleCompleteClip);
+
         PuzzleCompleted?.Invoke();
         onPuzzleCompleted?.Invoke();
     }
