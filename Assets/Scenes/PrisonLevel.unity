@@ -295,6 +295,9 @@ MonoBehaviour:
   seconds: 6
   title: ESCAPED
   hint: The prisoner got out.
+  togetherHint: You and the prisoner got out.
+  endsTheGame: 1
+  whiteOutSeconds: 1
 --- !u!4 &24428632
 Transform:
   m_ObjectHideFlags: 0
@@ -545,6 +548,7 @@ GameObject:
   m_Component:
   - component: {fileID: 77085262}
   - component: {fileID: 77085261}
+  - component: {fileID: 77085263}
   m_Layer: 0
   m_Name: Door_Escape
   m_TagString: Untagged
@@ -567,7 +571,7 @@ MonoBehaviour:
   doorAnimation: {fileID: 920700000000000003}
   clipName: open
   openSeconds: 1
-  blocker: {fileID: 1568879450}
+  blocker: {fileID: 77085263}
   onOpened:
     m_PersistentCalls:
       m_Calls: []
@@ -582,13 +586,34 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 77085260}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -6.6, y: -0.00000023841858, z: -23.95}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -6.6, y: 0, z: -23.95}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 816507493}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &77085263
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 77085260}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.3, y: 2.2, z: 2}
+  m_Center: {x: 0, y: 1.1, z: 0}
 --- !u!1 &91860655
 GameObject:
   m_ObjectHideFlags: 0
@@ -1802,6 +1827,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
+--- !u!1 &212733483
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 212733484}
+  m_Layer: 0
+  m_Name: Out_5_ThroughFarDoor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &212733484
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 212733483}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -27.566, y: 0, z: -24.06}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 459341501}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &216035495
 GameObject:
   m_ObjectHideFlags: 0
@@ -2649,6 +2705,13 @@ MonoBehaviour:
   kneeBend: 34
   strideLength: 0.95
   shoulderSway: 5
+  runSpeed: 3.4
+  runLegSwing: 38
+  runKneeBend: 75
+  runStrideLength: 2.2
+  runLean: 10
+  runArmSwing: 34
+  runElbowBend: 65
   breathing: 1
   weightShift: 1.8
   headTurnSpeed: 80
@@ -3455,6 +3518,7 @@ Transform:
   - {fileID: 120317257}
   - {fileID: 1118104843}
   - {fileID: 675795250}
+  - {fileID: 212733484}
   - {fileID: 2061897957}
   m_Father: {fileID: 24428632}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -6061,6 +6125,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuardDetectable
   isSuspicious: 0
+  seenByGuardsOnTheMove: 0
   aimOffset: {x: 0, y: 1.2, z: 0}
 --- !u!1 &963341567
 GameObject:
@@ -6887,10 +6952,19 @@ MonoBehaviour:
   - {fileID: 120317257}
   - {fileID: 1118104843}
   - {fileID: 675795250}
+  - {fileID: 212733484}
   - {fileID: 2061897957}
-  exitDoor: {fileID: 77085261}
+  exitDoors:
+  - {fileID: 77085261}
+  - {fileID: 1005675410}
   exitDoorOpenDistance: 2.2
   escapeSpeed: 1.9
+  hallwayRunSpeed: 3.4
+  escapesWithPlayer: 1
+  player: {fileID: 0}
+  playerDoorOpenDistance: 3
+  playerOutDistance: 1.5
+  caughtByGuardsOnTheMove: 1
   onReleased:
     m_PersistentCalls:
       m_Calls: []
@@ -6910,6 +6984,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuardDetectable
   isSuspicious: 0
+  seenByGuardsOnTheMove: 0
   aimOffset: {x: 0, y: 1.2, z: 0}
 --- !u!114 &1047613568
 MonoBehaviour:
@@ -6971,6 +7046,13 @@ MonoBehaviour:
   kneeBend: 34
   strideLength: 0.95
   shoulderSway: 5
+  runSpeed: 3.4
+  runLegSwing: 38
+  runKneeBend: 75
+  runStrideLength: 2.2
+  runLean: 10
+  runArmSwing: 34
+  runElbowBend: 65
   breathing: 1
   weightShift: 1.8
   headTurnSpeed: 80
@@ -11717,7 +11799,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2061897957}
   m_Layer: 0
-  m_Name: Out_5_Gone
+  m_Name: Out_6_Gone
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -11732,7 +11814,7 @@ Transform:
   m_GameObject: {fileID: 2061897956}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -9.4, y: 0, z: -24.050001}
+  m_LocalPosition: {x: -30.566, y: 0, z: -24.06}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
