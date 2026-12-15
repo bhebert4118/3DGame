@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.Events;
 
 /// <summary>
-/// Put this on the guard-room computer in the 3D scene. Call <see cref="Interact"/>
+/// Put this on the guard-room alarm switch in the 3D scene. Call <see cref="Interact"/>
 /// from whatever interaction system you use (button press, trigger, UnityEvent...).
 /// Opens the alarm puzzle and raises <see cref="onSolved"/> each time the player solves it.
 /// </summary>

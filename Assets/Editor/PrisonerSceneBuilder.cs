@@ -637,8 +637,8 @@ public static class PrisonerSceneBuilder
     // ------------------------------------------------------------------ stand-in switch
 
     /// <summary>
-    /// A small wall button that lets the prisoner out. The click target is a child of a holder that
-    /// contains only the button's own parts, because a click target outlines everything under its parent.
+    /// A small wall keypad that lets the prisoner out. The click target contains only
+    /// the keypad's own parts, so the outline is drawn round the keypad itself.
     /// </summary>
     private static void EnsureSwitch(Transform root, Vector3 position, EscapingPrisoner prisoner)
     {
@@ -655,19 +655,28 @@ public static class PrisonerSceneBuilder
         Renderer casing = EnsurePart(holder, "Casing", Vector3.zero, new Vector3(0.16f, 0.22f, 0.05f));
         Renderer button = EnsurePart(holder, "Button", new Vector3(0f, 0.02f, 0.035f), new Vector3(0.07f, 0.07f, 0.03f));
 
-        Transform click = holder.Find("Click");
-        if (click == null)
+        Transform keypadRoot = holder.Find("CellDoorKeypad");
+        if (keypadRoot == null) keypadRoot = holder.Find("Click");
+
+        if (keypadRoot == null)
         {
-            var go = new GameObject("Click");
-            Undo.RegisterCreatedObjectUndo(go, "Create switch click target");
+            var go = new GameObject("CellDoorKeypad");
+            Undo.RegisterCreatedObjectUndo(go, "Create cell-door keypad interaction root");
             go.transform.SetParent(holder, false);
             go.transform.localPosition = new Vector3(0f, 0f, 0.05f);
-            var box = go.AddComponent<BoxCollider>();
-            box.size = new Vector3(0.3f, 0.36f, 0.2f); // bigger than the button, so the player's look ray finds it easily
-            click = go.transform;
+            keypadRoot = go.transform;
         }
-        var release = click.GetComponent<CellReleaseSwitch>();
-        if (release == null) release = Undo.AddComponent<CellReleaseSwitch>(click.gameObject);
+        else
+        {
+            Undo.RecordObject(keypadRoot.gameObject, "Rename cell-door keypad interaction root");
+            keypadRoot.name = "CellDoorKeypad";
+        }
+
+        BoxCollider oldBox = keypadRoot.GetComponent<BoxCollider>();
+        if (oldBox != null) Undo.DestroyObjectImmediate(oldBox);
+
+        var release = keypadRoot.GetComponent<CellReleaseSwitch>();
+        if (release == null) release = Undo.AddComponent<CellReleaseSwitch>(keypadRoot.gameObject);
 
         var so = new SerializedObject(release);
         so.FindProperty("prisoner").objectReferenceValue = prisoner;
@@ -684,7 +693,7 @@ public static class PrisonerSceneBuilder
             GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cube.name = name;
             Undo.RegisterCreatedObjectUndo(cube, "Create switch " + name);
-            Object.DestroyImmediate(cube.GetComponent<Collider>()); // the click target is the only collider
+            Object.DestroyImmediate(cube.GetComponent<Collider>()); // the stand-in parts are visual only
             cube.transform.SetParent(holder, false);
             cube.transform.localPosition = localPosition;
             cube.transform.localScale = size;

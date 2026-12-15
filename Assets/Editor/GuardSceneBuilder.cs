@@ -21,7 +21,7 @@ using UnityEngine.Events;
 ///   - two GuardDoor objects standing in the distraction-room and guard-room doorways. Each points at
 ///     the existing blocker collider and visible door there, so the door swings open for the guards
 ///   - GuardAlarmLink, which sends both guards off for 15 seconds whenever the alarm computer raises onSolved
-///   - a click target over the guard-room bin that hands out rubbish to throw
+///   - a click target on the guard-room bin that hands out rubbish to throw
 ///   - a CaughtRestart object that restarts the level when a guard catches the player
 /// The one thing it adds outside "Guards" is on the Player object: GuardDetectable + PlayerSuspicion
 /// (so he can be caught) and PlayerThrow (so he can throw).
@@ -42,7 +42,7 @@ public static class GuardSceneBuilder
     private const string DestinationName = "Guard_Alarm_Distract_Destination";
     private const string DistractDoorName = "guard_distract_room_door";       // invisible blocker in the doorway
     private const string DistractDoorVisualName = "Real_GuardDistract_Door";  // the door model you can see
-    private const string GuardRoomDoorName = "Placeholder_GuardDoor";
+    private const string GuardRoomDoorName = "Door_GuardRoom_Blocker";
     private const string GuardRoomDoorVisualName = "Real_GuardRoom_Door";
     private const string BodyMatPath = "Assets/Materials/Guard_Placeholder_MAT.mat";
     private const string VisorMatPath = "Assets/Materials/Guard_Visor_Placeholder_MAT.mat";
@@ -469,67 +469,34 @@ public static class GuardSceneBuilder
     }
 
     /// <summary>
-    /// Adds an invisible click target over the guard-room bin, or moves the existing one back onto the
-    /// bin if the room has been rearranged since. It is a little bigger than the prop, so the player's
-    /// look ray reaches it before the bin itself. The bin prop is only measured and pointed at; the
-    /// target also re-fits itself to it when the level starts (see TrashCanInteractable).
+    /// Adds a click target to the guard-room bin itself, so rearranging the room does not
+    /// leave the target behind (see TrashCanInteractable).
     /// </summary>
     private static string EnsureTrashCan(Transform root)
     {
         GameObject set = GameObject.Find("GuardRoom_Set");
         Transform bin = set != null ? GuardLimbAnimator.FindJoint(set.transform, "Bin") : null;
-        bool foundBin = TrashCanInteractable.TryMeasure(bin, out Bounds bounds);
-        // Where the bin stood when this was written, in case the prop is missing.
-        if (!foundBin) bounds = new Bounds(new Vector3(-3.94f, 0.39f, -4.90f), new Vector3(0.46f, 0.79f, 0.51f));
+        if (bin == null) return "Bin prop not found, so no trash interaction was changed.";
 
-        var target = Object.FindFirstObjectByType<TrashCanInteractable>(FindObjectsInactive.Include);
-        bool created = target == null;
-        Transform holder;
-        if (created)
-        {
-            // Its own empty parent, so the hover outline is drawn round the bin only.
-            var holderGo = new GameObject("TrashCan");
-            Undo.RegisterCreatedObjectUndo(holderGo, "Create trash can click target");
-            holder = holderGo.transform;
-            holder.SetParent(root, true);
-
-            var targetGo = new GameObject("TrashCan_Interactable");
-            targetGo.transform.SetParent(holder, false);
-            targetGo.AddComponent<BoxCollider>();
-            target = targetGo.AddComponent<TrashCanInteractable>();
-        }
-        else
-        {
-            holder = target.transform.parent != null ? target.transform.parent : target.transform;
-            KeepUnder(root, holder);
-            if (!foundBin) return "Trash can already set up (bin prop not found, so it stays where it is).";
-        }
-
-        var box = target.GetComponent<BoxCollider>();
-        Vector3 positionBefore = target.transform.position;
-        Vector3 sizeBefore = box != null ? box.size : Vector3.zero;
+        var target = bin.GetComponent<TrashCanInteractable>();
+        if (target == null) target = Undo.AddComponent<TrashCanInteractable>(bin.gameObject);
 
         var so = new SerializedObject(target);
-        so.FindProperty("bin").objectReferenceValue = foundBin ? bin : null;
+        SerializedProperty binProp = so.FindProperty("bin");
+        if (binProp != null) binProp.objectReferenceValue = bin;
         so.ApplyModifiedProperties();
 
-        Undo.RecordObject(target.transform, "Fit trash can click target to the bin");
-        if (box != null) Undo.RecordObject(box, "Fit trash can click target to the bin");
-        if (holder != target.transform && holder != root)
+        foreach (TrashCanInteractable old in Object.FindObjectsByType<TrashCanInteractable>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
-            Undo.RecordObject(holder, "Fit trash can click target to the bin");
-            holder.SetPositionAndRotation(new Vector3(bounds.center.x, bounds.min.y, bounds.center.z), Quaternion.identity);
-        }
-        if (!target.FitToBin())
-        {
-            // No prop to fit: put the box where the bin last stood.
-            target.transform.SetPositionAndRotation(bounds.center, Quaternion.identity);
-            if (box != null) { box.center = Vector3.zero; box.size = bounds.size + Vector3.one * 0.12f; }
+            if (old == null || old == target) continue;
+            Transform oldParent = old.transform.parent;
+            Undo.DestroyObjectImmediate(old.gameObject);
+            if (oldParent != null && oldParent.name == "TrashCan" && oldParent.childCount == 0)
+                Undo.DestroyObjectImmediate(oldParent.gameObject);
         }
 
-        if (created) return foundBin ? "Trash can click target placed on the bin." : "Bin prop not found, trash can click target placed at its usual spot.";
-        bool moved = (target.transform.position - positionBefore).sqrMagnitude > 1e-6f || (box != null && (box.size - sizeBefore).sqrMagnitude > 1e-6f);
-        return moved ? "Trash can click target moved back onto the bin." : "Trash can already set up.";
+        return "Trash interaction attached directly to the bin model.";
     }
 
     private static void EnsureCaughtRestart(Transform root)

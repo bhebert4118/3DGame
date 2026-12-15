@@ -4,7 +4,7 @@ using TMPro;
 /// <summary>
 /// World interaction target for the cell keypad. Press E to open the mouse-operated keypad.
 ///
-/// Sits on an invisible box over the button, like the other click targets.
+/// Sits on the keypad itself, like the other click targets.
 /// </summary>
 public class CellReleaseSwitch : Interactable
 {
@@ -31,7 +31,7 @@ public class CellReleaseSwitch : Interactable
             keypad.gameObject.name = "Cell Door Keypad Model";
             // This imported mesh is only 20 cm tall at scale 1, and its pivot is
             // 1.3 m below its visible center. Scale it to the wall-mounted size,
-            // then compensate for that pivot so the face stays centered on Click.
+            // then compensate for that pivot so the face stays centered on the click target.
             // The authored +Z face contains the buttons and is the side visible
             // from the cell approach. Keep the prefab's authored rotation and
             // place its back against the wall. Negative scale mirrors the labels.
