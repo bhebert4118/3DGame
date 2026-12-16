@@ -1,3 +1,4 @@
+
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
@@ -25,6 +26,21 @@ public class CaughtRestart : MonoBehaviour
     [Tooltip("Raised the moment a guard catches the player, before the restart.")]
     public UnityEvent onCaught;
 
+    [Header("Custom Failure Screen")]
+    [SerializeField] private bool useCustomFailureScreen = false;
+    private bool _restartRequested;
+
+    // The Restart button lets the existing restart routine continue.
+    public void RequestRestart()
+    {
+        if (IsCaught) _restartRequested = true;
+    }
+
+    public void QuitGame()
+    {
+        Application.Quit();
+    }
+
     /// <summary>True from the moment of being caught until the level has reloaded.</summary>
     public bool IsCaught { get; private set; }
 
@@ -51,9 +67,28 @@ public class CaughtRestart : MonoBehaviour
         CellDoorPuzzleLauncher.Close();
         Time.timeScale = 0f;         // freeze guards and player under the CAUGHT screen
 
-        yield return new WaitForSecondsRealtime(delay);
+        if (useCustomFailureScreen)
+        {
+            // Stop gameplay scripts from locking the mouse or accepting input.
+            foreach (var player in FindObjectsByType<FirstPersonPlayerController>())
+                player.enabled = false;
+            foreach (var interaction in FindObjectsByType<PlayerInteraction>())
+                interaction.enabled = false;
+        }
+        else
+        {
+            yield return new WaitForSecondsRealtime(delay);
+        }
         while (AlarmPuzzleLauncher.IsOpen) yield return null; // let the puzzle finish closing first
         while (CellDoorPuzzleLauncher.IsOpen) yield return null;
+
+        if (useCustomFailureScreen)
+        {
+            // Puzzle launchers can lock the cursor again as they close.
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            while (!_restartRequested) yield return null;
+        }
 
         Time.timeScale = 1f;
         CellAccessCode.Generate();
@@ -71,6 +106,7 @@ public class CaughtRestart : MonoBehaviour
     private void OnGUI()
     {
         if (!IsCaught) return;
+        if (useCustomFailureScreen) return;
 
         if (_titleStyle == null)
         {
