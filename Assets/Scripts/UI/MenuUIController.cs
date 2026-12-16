@@ -1,3 +1,5 @@
+
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using TMPro;
@@ -12,12 +14,41 @@ public class MenuUIController : MonoBehaviour
     [SerializeField] private AudioSource musicSource;
     [SerializeField] private TMP_Text musicButtonText;
 
+    [Header("Menu Sound Effects")]
+    [SerializeField] private AudioSource menuSFXSource;
+    [SerializeField] private AudioClip menuSelectionClip;
+
     [Header("Game")]
     [SerializeField] private string gameSceneName = "PrisonLevel";
+
+    private bool transitioning;
+
+    // Plays the menu selection sound
+    public void PlayMenuSelection()
+    {
+        if (menuSFXSource != null && menuSelectionClip != null)
+        {
+            menuSFXSource.PlayOneShot(menuSelectionClip);
+        }
+    }
 
     // Starts the game from the title screen
     public void StartGame()
     {
+        if (transitioning) return;
+
+        transitioning = true;
+        StartCoroutine(StartGameRoutine());
+    }
+
+    // Let the sound finish before loading the next scene
+    private IEnumerator StartGameRoutine()
+    {
+        PlayMenuSelection();
+
+        if (menuSFXSource != null && menuSelectionClip != null)
+            yield return new WaitForSecondsRealtime(menuSelectionClip.length);
+
         Time.timeScale = 1f;
         CellAccessCode.Generate();
         SceneManager.LoadScene(gameSceneName);
@@ -26,30 +57,35 @@ public class MenuUIController : MonoBehaviour
     // Opens controls from the title screen
     public void ShowTitleControls()
     {
+        PlayMenuSelection();
         titleControlsPanel.SetActive(true);
     }
 
     // Returns to the title screen
     public void HideTitleControls()
     {
+        PlayMenuSelection();
         titleControlsPanel.SetActive(false);
     }
 
     // Opens controls from the pause menu
     public void ShowPauseControls()
     {
+        PlayMenuSelection();
         pauseControlsPanel.SetActive(true);
     }
 
     // Returns to the pause menu
     public void HidePauseControls()
     {
+        PlayMenuSelection();
         pauseControlsPanel.SetActive(false);
     }
 
     // Turns background music on or off
     public void ToggleMusic()
     {
+        PlayMenuSelection();
         musicSource.mute = !musicSource.mute;
         UpdateMusicButtonText();
     }
@@ -69,6 +105,20 @@ public class MenuUIController : MonoBehaviour
     // Quits the built game
     public void QuitGame()
     {
+        if (transitioning) return;
+
+        transitioning = true;
+        StartCoroutine(QuitGameRoutine());
+    }
+
+    private IEnumerator QuitGameRoutine()
+    {
+        PlayMenuSelection();
+
+        if (menuSFXSource != null && menuSelectionClip != null)
+            yield return new WaitForSecondsRealtime(menuSelectionClip.length);
+
+        transitioning = false;
         Application.Quit();
     }
 }
