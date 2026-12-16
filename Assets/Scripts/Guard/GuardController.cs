@@ -25,7 +25,8 @@ public enum GuardState
 ///   - Alarm / puzzles:   call Distract() on each guard. GuardAlarmLink already does that for every guard whenever
 ///                        AlarmComputerInteractable.onSolved is raised, without touching the alarm computer object.
 ///                        Calling it again while he waits in the distraction room tops the wait back up.
-///   - Thrown objects:    call GuardController.MakeNoise(position, radius); guards in range walk over to look
+///   - Thrown objects:    call GuardController.MakeNoise(position, radius, the object's transform); guards in
+///                        range walk over to where the object comes to rest and look at it there
 ///   - Escape window:     check IsAwayFromPost, or listen to onLeftPost / onReturnedToPost
 ///   - Fail condition:    listen to onPrisonerSpotted, or to the static AnyGuardSpotted for every guard at once
 ///                        (raised by GuardVision when it sees a suspicious GuardDetectable)
@@ -118,6 +119,12 @@ public class GuardController : MonoBehaviour
     public bool IsAwayFromPost =>
         State == GuardState.Distracted || State == GuardState.Investigating || State == GuardState.Returning;
 
+    /// <summary>
+    /// True while the alarm has him: running to the distraction room, or waiting there. It ends when he
+    /// gives up waiting and starts back. GuardSounds keeps the siren going while this is true of any guard.
+    /// </summary>
+    public bool IsAnsweringAlarm => State == GuardState.Distracted || State == GuardState.Investigating;
+
     /// <summary>Seconds left before the guard starts heading back (0 when not investigating).</summary>
     public float DistractionTimeRemaining => State == GuardState.Investigating ? Mathf.Max(0f, _timer) : 0f;
 
@@ -135,6 +142,9 @@ public class GuardController : MonoBehaviour
         State == GuardState.CheckingNoise && _noiseReached && _timer > 1f && _timer < noiseCheckSeconds - 0.4f;
 
     private const float ArriveDistance = 0.1f;
+    private const float NoiseStillMovingSpeed = 0.25f; // m/s over the floor: faster than this, a thrown thing has not come to rest
+    private const float NoiseSampleSeconds = 0.1f;     // how often its speed is measured (it only moves on physics steps)
+    private const float FollowsMovingNoiseFor = 8f;    // seconds he will wait for it to come to rest
     private static readonly int SpeedParam = Animator.StringToHash("Speed");
     private static readonly List<GuardController> _all = new List<GuardController>();
 
@@ -148,6 +158,11 @@ public class GuardController : MonoBehaviour
     private Transform _alertTarget;
     private Vector3 _noisePoint;
     private bool _noiseReached;
+    private Transform _noiseSource;   // the thing that made the noise, if it can move on (a thrown object)
+    private bool _noiseMoving;
+    private Vector3 _noiseSample;
+    private float _noiseSampleTimer;
+    private float _noiseFollowLeft;
     private bool _wasScratching;
 
     private Vector3 _startPosition;
@@ -235,22 +250,37 @@ public class GuardController : MonoBehaviour
     /// Makes a noise at <paramref name="position"/>. Every guard with "Reacts To Noise" on and within
     /// <paramref name="radius"/> metres walks over to look. Call it when a thrown object lands.
     /// </summary>
-    public static void MakeNoise(Vector3 position, float radius)
+    public static void MakeNoise(Vector3 position, float radius) => MakeNoise(position, radius, null);
+
+    /// <summary>
+    /// The same, for a noise made by something that moves on afterwards (a thrown object that bounces
+    /// and rolls). The guards go to where <paramref name="source"/> is and not to where it first hit,
+    /// so they end up looking at the place it came to rest.
+    /// </summary>
+    public static void MakeNoise(Vector3 position, float radius, Transform source)
     {
         for (int i = 0; i < _all.Count; i++)
         {
             GuardController guard = _all[i];
             if (!guard.reactsToNoise) continue;
-            if (Flatten(position - guard.transform.position, 0f).magnitude <= radius) guard.HearNoise(position);
+            if (Flatten(position - guard.transform.position, 0f).magnitude <= radius) guard.HearNoise(position, source);
         }
     }
 
     /// <summary>Sends this guard over to look at a noise, unless he is busy with the alarm or has already caught someone.</summary>
-    public void HearNoise(Vector3 position)
+    public void HearNoise(Vector3 position) => HearNoise(position, null);
+
+    /// <summary>The same, following <paramref name="source"/> for as long as the thing that made the noise keeps moving.</summary>
+    public void HearNoise(Vector3 position, Transform source)
     {
         if (State == GuardState.Alert || IsAwayFromPost) return;
 
         _noisePoint = Flatten(position, transform.position.y);
+        _noiseSource = source;
+        _noiseMoving = source != null; // taken to be moving until it has been measured
+        _noiseSample = _noisePoint;
+        _noiseSampleTimer = 0f;
+        _noiseFollowLeft = FollowsMovingNoiseFor;
         _noiseReached = false;
         SetState(GuardState.CheckingNoise);
         onHeardNoise?.Invoke();
@@ -261,6 +291,7 @@ public class GuardController : MonoBehaviour
     public void ResetGuard()
     {
         _alertTarget = null;
+        _noiseSource = null;
         IsBlocked = false;
         ReleaseDoors();
         foreach (GuardDoor door in routeDoors)
@@ -356,17 +387,40 @@ public class GuardController : MonoBehaviour
 
     private void UpdateCheckingNoise()
     {
+        // A thrown thing bounces and rolls on from where it first hit. He goes to where it is now, so
+        // he ends up standing by, and looking at, the place it came to rest.
+        if (_noiseSource != null)
+        {
+            _noisePoint = Flatten(_noiseSource.position, transform.position.y);
+            _noiseSampleTimer += Time.deltaTime;
+            if (_noiseSampleTimer >= NoiseSampleSeconds)
+            {
+                _noiseMoving = (_noisePoint - _noiseSample).magnitude > NoiseStillMovingSpeed * _noiseSampleTimer;
+                _noiseSample = _noisePoint;
+                _noiseSampleTimer = 0f;
+            }
+            if (_noiseMoving)
+            {
+                _noiseFollowLeft -= Time.deltaTime;
+                if (_noiseFollowLeft <= 0f) _noiseSource = null; // it is not going to settle (rolling down a slope, say): where it is now will do
+            }
+        }
+        bool stillMoving = _noiseSource != null && _noiseMoving;
+
+        Vector3 to = _noisePoint - transform.position;
+        float distance = to.magnitude;
+
         if (_noiseReached)
         {
             // Stand still facing it (GuardLimbAnimator adds the head-scratch), then give up and go back.
+            // If it is nudged while he stands there, he turns to keep facing it.
+            if (_noiseSource != null && distance > 0.05f) _lookBaseYaw = Quaternion.LookRotation(to).eulerAngles.y;
             TurnTowardsYaw(_lookBaseYaw);
             _timer -= Time.deltaTime;
             if (_timer <= 0f) SetState(GuardState.Patrolling); // carries on to the waypoint he was heading for
             return;
         }
 
-        Vector3 to = _noisePoint - transform.position;
-        float distance = to.magnitude;
         // The small margin matters: without it he can end up a hair outside the stopping distance,
         // taking steps too small to move him, and walk on the spot for ever.
         float remaining = distance - noiseStopDistance;
@@ -388,6 +442,13 @@ public class GuardController : MonoBehaviour
                 return;
             }
             // A wall or a piece of furniture is in the way: this is as close as he gets.
+        }
+
+        if (stillMoving)
+        {
+            // Near enough, but it has not come to rest: he watches it roll, and walks on if it gets away from him.
+            if (distance > 0.05f) RotateTowards(to / distance);
+            return;
         }
 
         _noiseReached = true;

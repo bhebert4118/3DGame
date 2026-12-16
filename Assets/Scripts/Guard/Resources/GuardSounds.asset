@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0accaeb31c5333c43a66a733a3110be6, type: 3}
+  m_Name: GuardSounds
+  m_EditorClassIdentifier: Assembly-CSharp::GuardSoundSet
+  alarmSiren: {fileID: 8300000, guid: 00114959fd922453d952a086cef25563, type: 3}
+  alarmSirenVolume: 0.5
+  doorOpen: {fileID: 8300000, guid: bfe1639b0a0094cd488f4ddafa89234c, type: 3}
+  doorClose: {fileID: 8300000, guid: 65e798e71db8b41aba1cabcc259c283b, type: 3}
+  doorVolume: 0.8
+  cellDoorOpen: {fileID: 8300000, guid: 870494b8225254802a89768892ecc738, type: 3}
+  cellDoorVolume: 0.8
+  thrownObjectLands: {fileID: 8300000, guid: 2c4f48661cc784402821fdc0923d6253, type: 3}
+  thrownObjectVolume: 1
+  guardConfused: {fileID: 8300000, guid: bc733de21986e48c1b3276d9a80e623e, type: 3}
+  guardConfusedVolume: 0.25
+  caught: {fileID: 8300000, guid: 2fca0cb5e1c2b4aa2bb6b7ef34da1ef5, type: 3}
+  caughtVolume: 0.5
+  fullVolumeWithin: 4
+  quietestBeyond: 30
+  quietestVolume: 0.25
+  sideAmount: 0.7

@@ -130,7 +130,7 @@ public class CellDoorPuzzleController : MonoBehaviour
         SetKeypadInteractable(false); // lock the keypad after solving
 
         if (_audioSource != null && puzzleCompleteClip != null)
-            _audioSource.PlayOneShot(puzzleCompleteClip);
+            _audioSource.PlayOneShot(puzzleCompleteClip, 0.6f); // a bit quieter than the clip's own level
 
         PuzzleCompleted?.Invoke();
         onPuzzleCompleted?.Invoke();

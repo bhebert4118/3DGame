@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -14,7 +15,14 @@ public class GuardAlarmLink : MonoBehaviour
     [Tooltip("Raised every time the alarm sends the guards off (for the siren).")]
     public UnityEvent onAlarmSounded;
 
+    /// <summary>The same moment for code; the link that sounded it is passed along. GuardSounds plays the siren on this.</summary>
+    public static event Action<GuardAlarmLink> AnyAlarmSounded;
+
     private AlarmComputerInteractable[] _alarms = new AlarmComputerInteractable[0];
+
+    // If "Enter Play Mode without domain reload" is on, statics survive between play sessions.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => AnyAlarmSounded = null;
 
     private void OnEnable()
     {
@@ -38,5 +46,6 @@ public class GuardAlarmLink : MonoBehaviour
         var guards = GuardController.All;
         for (int i = 0; i < guards.Count; i++) guards[i].Distract();
         onAlarmSounded?.Invoke();
+        AnyAlarmSounded?.Invoke(this);
     }
 }
