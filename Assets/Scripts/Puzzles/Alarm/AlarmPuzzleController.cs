@@ -205,7 +205,7 @@ public class AlarmPuzzleController : MonoBehaviour
         // Play the puzzle completion sound.
         if (audioSource != null && puzzleCompleteClip != null)
         {
-            audioSource.PlayOneShot(puzzleCompleteClip);
+            audioSource.PlayOneShot(puzzleCompleteClip, 0.6f); // a bit quieter than the clip's own level
         }
 
         // Lock input once the puzzle is solved.
