@@ -26,6 +26,10 @@ public class GameplayMenuController : MonoBehaviour
     [SerializeField] private CaughtRestart caughtRestart;
     [SerializeField] private EscapedNotice escapedNotice;
 
+    // The click itself is over in about a third of a second; its file goes on for 3.9 s of silence,
+    // so waiting for the whole file made every button feel stuck.
+    private const float SelectionWait = 0.3f;
+
     private bool isPaused;
     private bool transitioning;
     private bool puzzleWasOpen;
@@ -219,6 +223,6 @@ public class GameplayMenuController : MonoBehaviour
         PlayMenuSelection();
 
         if (menuSFXSource != null && menuSelectionClip != null)
-            yield return new WaitForSecondsRealtime(menuSelectionClip.length);
+            yield return new WaitForSecondsRealtime(Mathf.Min(menuSelectionClip.length, SelectionWait));
     }
 }

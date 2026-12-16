@@ -23,6 +23,10 @@ public class MenuUIController : MonoBehaviour
 
     private bool transitioning;
 
+    // The click itself is over in about a third of a second; its file goes on for 3.9 s of silence,
+    // so waiting for the whole file made every button feel stuck.
+    private const float SelectionWait = 0.3f;
+
     // Plays the menu selection sound
     public void PlayMenuSelection()
     {
@@ -47,7 +51,7 @@ public class MenuUIController : MonoBehaviour
         PlayMenuSelection();
 
         if (menuSFXSource != null && menuSelectionClip != null)
-            yield return new WaitForSecondsRealtime(menuSelectionClip.length);
+            yield return new WaitForSecondsRealtime(Mathf.Min(menuSelectionClip.length, SelectionWait));
 
         Time.timeScale = 1f;
         CellAccessCode.Generate();
@@ -116,7 +120,7 @@ public class MenuUIController : MonoBehaviour
         PlayMenuSelection();
 
         if (menuSFXSource != null && menuSelectionClip != null)
-            yield return new WaitForSecondsRealtime(menuSelectionClip.length);
+            yield return new WaitForSecondsRealtime(Mathf.Min(menuSelectionClip.length, SelectionWait));
 
         transitioning = false;
         Application.Quit();
