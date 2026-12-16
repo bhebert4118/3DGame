@@ -39,6 +39,7 @@ public class NPCFootstepAudio : MonoBehaviour
         footstepSource.pitch =
             Random.Range(minimumPitch, maximumPitch);
 
-        footstepSource.PlayOneShot(footstepClips[clipIndex]);
+        // One step per call. A footstep file can hold more than one step, and seconds of silence after it.
+        footstepSource.PlayOneShot(SoundCuts.OnePiece(footstepClips[clipIndex]));
     }
 }

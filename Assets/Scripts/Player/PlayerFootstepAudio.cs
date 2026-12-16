@@ -20,6 +20,16 @@ public class PlayerFootstepAudio : MonoBehaviour
     private float distanceWalked;
     private int lastClipIndex = -1;
 
+    // The first step after standing still is heard this far into the walk (metres), not a whole step later.
+    private const float FirstStepAfter = 0.2f;
+    // ...but only when the last step is at least this long ago (seconds), so tapping a key cannot rattle steps off.
+    private const float ShortestStepGap = 0.3f;
+    private float lastStepTime = -10f;
+
+    // Where the count stands while the player is not walking.
+    private float StandingStart =>
+        Time.time - lastStepTime >= ShortestStepGap ? Mathf.Max(0f, stepDistance - FirstStepAfter) : 0f;
+
     private void Awake()
     {
         characterController = GetComponent<CharacterController>();
@@ -35,7 +45,7 @@ public class PlayerFootstepAudio : MonoBehaviour
             AlarmPuzzleLauncher.IsOpen ||
             CellDoorPuzzleLauncher.IsOpen)
         {
-            distanceWalked = 0f;
+            distanceWalked = StandingStart;
 
             if (footstepSource != null && footstepSource.isPlaying)
                 footstepSource.Stop();
@@ -52,7 +62,7 @@ public class PlayerFootstepAudio : MonoBehaviour
         if (!characterController.isGrounded ||
             speed < minimumSpeed)
         {
-            distanceWalked = 0f;
+            distanceWalked = StandingStart;
             return;
         }
 
@@ -61,6 +71,7 @@ public class PlayerFootstepAudio : MonoBehaviour
         if (distanceWalked >= stepDistance)
         {
             PlayFootstep();
+            lastStepTime = Time.time;
             distanceWalked -= stepDistance;
         }
     }
@@ -91,6 +102,7 @@ public class PlayerFootstepAudio : MonoBehaviour
         footstepSource.pitch =
             Random.Range(minimumPitch, maximumPitch);
 
-        footstepSource.PlayOneShot(footstepClips[clipIndex]);
+        // One step per call. A footstep file can hold more than one step, and seconds of silence after it.
+        footstepSource.PlayOneShot(SoundCuts.OnePiece(footstepClips[clipIndex]));
     }
 }

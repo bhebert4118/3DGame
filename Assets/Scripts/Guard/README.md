@@ -71,6 +71,12 @@ void PlayConfused(GuardController guard) { AudioSource.PlayClipAtPoint(confusedC
 - **`AlarmComputerInteractable.cs`:** the "already solved, ignore the press" check is replaced. The first press opens the wire puzzle; once it has been solved (`WiresCut`), every later press raises `onSolved` at once without opening the puzzle.
 - **`AlarmPuzzleController.cs`, `CellDoorPuzzleController.cs`:** the puzzle-solved sound is played at 60% of the clip's level.
 - **`Assets/Audio`:** two of the clips are pointed at from `GuardSounds.asset`. The clip files themselves are not changed.
+- **`PlayerFootstepAudio.cs`, `NPCFootstepAudio.cs`:** each footstep plays one single step, cut out of the recording by `SoundCuts` (in this folder), instead of the whole file. One of the three footstep files holds two steps, and every file runs on in silence to 3.9 s. The player's first step after standing still is heard 0.2 m into the walk instead of a whole step (1.6 m) later.
+- **`MenuUIController.cs`, `GameplayMenuController.cs`:** a button that loads or restarts (Start, Restart, Play Again, Quit) waits 0.3 s for its click instead of the whole 3.9 s click file.
+- **Confused-guard sound, in `PrisonLevel`:** the call that starts it is moved from `PlayerThrow.onThrown` on `Player` to `GuardController.onPuzzled` on `Guard_Room`, so it is heard as he starts scratching his head, not at the throw. Its volume is halved, 0.35 to 0.175.
+- **The `Guard`'s footstep AudioSource, in `PrisonLevel`:** Volume Rolloff is Linear instead of Logarithmic, so his steps fade to silence at the source's Max Distance (15 m). Logarithmic never dropped them below 13%, however far away he was.
+- **`Guard_Room`, in `PrisonLevel`:** has footsteps too: a copy of the patrol guard's `NPCFootstepAudio` and footstep AudioSource (same clips, volume and distance settings), called from his `GuardLimbAnimator.onFootstep`. Before, only `Guard` had them.
+- **`Player`, in `PrisonLevel`:** Mouse Sensitivity on `FirstPersonPlayerController` is 0.15 instead of 1.5. The script's own default is left at 1.5.
 - Nothing else. The doors, the alarm computer object, the bin and the distraction-room marker are only pointed at, not changed.
 
 ## Not done yet
