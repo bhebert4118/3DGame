@@ -1,3 +1,4 @@
+
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -21,6 +22,21 @@ public class EscapedNotice : MonoBehaviour
     [SerializeField] private bool endsTheGame = true;
     [Tooltip("Seconds the screen takes to fade to white when the player has walked out into the light with him. 0: no fade.")]
     [SerializeField] private float whiteOutSeconds = 1f;
+
+    [Header("Custom Victory Screen")]
+    [SerializeField] private bool useCustomVictoryScreen = false;
+    private bool _restartRequested;
+
+    // Lets the player start another game from the victory screen.
+    public void PlayAgain()
+    {
+        if (_ending) _restartRequested = true;
+    }
+
+    public void QuitGame()
+    {
+        Application.Quit();
+    }
 
     /// <summary>True while the message is on screen.</summary>
     public bool IsShowing => Time.unscaledTime < _until;
@@ -55,8 +71,34 @@ public class EscapedNotice : MonoBehaviour
         CellDoorPuzzleLauncher.Close();
         Time.timeScale = 0f;         // guards and player stop under the ESCAPED screen
 
-        yield return new WaitForSecondsRealtime(seconds);
+        if (useCustomVictoryScreen)
+        {
+            // Disable gameplay input so the player can use the menu buttons.
+            foreach (var player in FindObjectsByType<FirstPersonPlayerController>())
+                player.enabled = false;
+            foreach (var interaction in FindObjectsByType<PlayerInteraction>())
+                interaction.enabled = false;
+        }
+        else
+        {
+            yield return new WaitForSecondsRealtime(seconds);
+        }
+
         while (AlarmPuzzleLauncher.IsOpen || CellDoorPuzzleLauncher.IsOpen) yield return null;
+
+        if (useCustomVictoryScreen)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+
+            // Keep the victory screen open until Play Again is pressed.
+            while (!_restartRequested) yield return null;
+
+            Time.timeScale = 1f;
+            CellAccessCode.Generate();
+            SceneManager.LoadScene(gameObject.scene.name);
+            yield break;
+        }
 
         Time.timeScale = 1f;
         _ending = false;
@@ -72,6 +114,7 @@ public class EscapedNotice : MonoBehaviour
     private void OnGUI()
     {
         if (!IsShowing) return;
+        if (useCustomVictoryScreen) return;
 
         if (_titleStyle == null)
         {
