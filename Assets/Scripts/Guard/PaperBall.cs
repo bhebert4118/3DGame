@@ -39,7 +39,7 @@ public static class PaperBall
 
     /// <summary>
     /// Makes a paper ball of the given width in metres. It starts as Unity's sphere, so it comes with a
-    /// material that suits the project's renderer and a sphere collider; only the shape and colour change.
+    /// sphere collider; the shape and the material are replaced.
     /// </summary>
     public static GameObject Create(string name, float diameter)
     {
@@ -51,11 +51,13 @@ public static class PaperBall
         Renderer renderer = ball.GetComponent<Renderer>();
         if (_paper == null || _paper[0] == null)
         {
-            // Copies of the sphere's own material, made once and shared by every ball.
+            // Made once and shared by every ball.
             _paper = new Material[PaperColours.Length];
             for (int i = 0; i < _paper.Length; i++)
             {
-                var paper = new Material(renderer.sharedMaterial) { name = "Paper_" + i, hideFlags = HideFlags.HideAndDontSave };
+                Material paper = NewPaper(renderer);
+                paper.name = "Paper_" + i;
+                paper.hideFlags = HideFlags.HideAndDontSave;
                 paper.color = PaperColours[i];
                 if (paper.HasProperty("_Smoothness")) paper.SetFloat("_Smoothness", 0.05f);   // paper is matt
                 if (paper.HasProperty("_Metallic")) paper.SetFloat("_Metallic", 0f);
@@ -64,6 +66,28 @@ public static class PaperBall
         }
         renderer.sharedMaterials = _paper;
         return ball;
+    }
+
+    // The shaders the paper can use, best first. They are asked for by name because the sphere's own
+    // material cannot be trusted: in the editor Unity gives its sphere the project's (URP) default
+    // material, but in a built game it gives it the built-in one, which URP cannot draw, and the ball
+    // came out bright purple in the exe. URP/Lit is in every build of this game, because the level's
+    // own materials use it.
+    private static readonly string[] PaperShaders =
+    {
+        "Universal Render Pipeline/Lit",
+        "Universal Render Pipeline/Simple Lit",
+        "Universal Render Pipeline/Unlit",
+    };
+
+    private static Material NewPaper(Renderer sphere)
+    {
+        foreach (string shaderName in PaperShaders)
+        {
+            Shader shader = Shader.Find(shaderName);
+            if (shader != null && shader.isSupported) return new Material(shader);
+        }
+        return new Material(sphere.sharedMaterial);   // not a URP project: the sphere's own material is the right one
     }
 
     private static Mesh Build()
